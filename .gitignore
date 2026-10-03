@@ -1,0 +1,16 @@
+# Password data never enters the repository
+*.spielpasswords
+*.csv
+SpielPasswords Export*.json
+*.old-export
+
+# Xcode and SwiftPM
+build/
+DerivedData/
+.build/
+.swiftpm/
+*.xcuserstate
+xcuserdata/
+
+# macOS
+.DS_Store
