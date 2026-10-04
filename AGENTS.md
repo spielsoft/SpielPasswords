@@ -5,9 +5,10 @@ the decisions that constrain it live in `DESIGN.md`.
 
 ## Before coding
 
-Read this file and `DESIGN.md`. Implementation runs as bounded slices listed in
-`SLICES.md`, which also says how a slice is briefed, escalated, and reviewed. A change that contradicts `DESIGN.md` updates
-`DESIGN.md` in the same commit, after the owner agrees to it.
+Read this file and `DESIGN.md`. Open work is cut into bounded slices in `SLICES.md`,
+which also says how a slice is briefed, escalated, and reviewed. A change that
+contradicts `DESIGN.md` updates `DESIGN.md` in the same commit, after the owner agrees
+to it.
 
 ## Where code goes
 
@@ -31,9 +32,9 @@ Read this file and `DESIGN.md`. Implementation runs as bounded slices listed in
   obviously fake values.
 - Never commit a `.spielpasswords` database, a JSON export, or a CSV file. `.gitignore`
   blocks all three.
-- Do not open, decrypt, or print the owner's real database, older-app data, or
-  exports. For migration checks, report counts, column headers, and account names, never
-  user names, passwords, or notes.
+- Do not open, decrypt, or print the owner's real database, data exported from other
+  apps, or exports. For import checks, report counts, column headers, and account names,
+  never user names, passwords, or notes.
 
 ## Prototypes
 

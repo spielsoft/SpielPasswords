@@ -8,7 +8,7 @@ enum DatabaseFileCreationError: Error, Equatable {
     case iterationsOutOfRange
 }
 
-/// The round trip every unlock and save goes through (slice C5, decisions D2 and D3).
+/// The round trip every unlock and save goes through (DESIGN.md → Encryption).
 ///
 /// A file is the `FileHeader` bytes followed by the `AES.GCM` combined bytes (nonce,
 /// ciphertext, tag) of the JSON payload, sealed with the data key. The header bytes are the
@@ -58,7 +58,7 @@ enum DatabaseFile {
         return (database, header, dataKey)
     }
 
-    /// Opens a file with the data key (Touch ID unlock, slice C6). Header errors pass
+    /// Opens a file with the data key (Touch ID unlock). Header errors pass
     /// through. A key that is not 256 bits, or a payload that GCM refuses, is
     /// `.dataKeyRejected`: a wrong key and damaged ciphertext cannot be told apart, so the
     /// caller falls back to the master password, which diagnoses the file. If GCM succeeds

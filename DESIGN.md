@@ -56,16 +56,21 @@ bytes each.
 
 ### One file, chosen by the user
 
-The data lives in one file with the extension `.spielpasswords`. The user picks where it
-lives with the standard Open and Save panels, so it can sit in iCloud Drive, a local
-folder, or any synced folder. The app remembers the file with a security-scoped bookmark
-and reopens it at launch. This needs no iCloud entitlement and works inside the App Store
-sandbox.
+Each database lives in one file with the extension `.spielpasswords`. The user picks where
+it lives with the standard Open and Save panels, so it can sit in iCloud Drive, a local
+folder, a folder shared by several accounts on one Mac, or any synced folder. The app
+remembers each open file with a security-scoped bookmark and reopens them at launch. This
+needs no iCloud entitlement and works inside the App Store sandbox.
 
-The app works with one database at a time, not as a document-based app. A password
-manager has one database in practice, and owning the file lifecycle directly makes
-locking and conflict merge simpler than going through `NSDocument`. File menu commands
-are New Database, Open Database, and Show Database in Finder.
+Several databases can be open at once, one per window, for example a personal and a work
+database. Each window has its own lock state, search, selection, and edit. The app is not
+document-based: owning the file lifecycle directly keeps locking and merging under its
+control, which `NSDocument` would not. New Database, Open Database, Open Recent, and a
+Finder double-click each open the database in its own window, locked; a database that is
+already open just comes to the front. Closing a window closes its database; an open edit
+is kept as a pending edit, as when locking. The Window menu lists the open databases.
+File menu commands are New Database, Open Database, Open Recent, Close, and Show Database
+in Finder.
 
 The file is a single flat file rather than a package directory. iCloud Drive syncs each
 file in a package separately, which can leave a half-updated package on another device; a
@@ -108,22 +113,47 @@ database is created.
 ### Unlock and lock
 
 - The first unlock on a device uses the master password. The app then offers Touch ID
-  (macOS) or Face ID (iOS); ios can also unlock with the device's passcode (like apple wallet). Accepting stores the data key in the Keychain under the
+  (macOS) or Face ID (iOS); iOS can also unlock with the device's passcode, as Apple Wallet
+  does. Accepting stores the data key in the Keychain under the
   database UUID, protected by the current biometric set. Enrolling a new fingerprint or
   face invalidates the item, so the master password is needed once more.
 - The app locks when the Mac sleeps, when the screen locks, and when the app quits. On iOS
-  it locks when the app goes to the background. There is no idle timer.
+  it locks when the app goes to the background. There is no idle timer. Lock (⌘L), and
+  every automatic lock, locks all open databases at once.
 - Locking drops the decrypted records and the data key from memory and shows the unlock
-  screen. An edit in progress is saved before locking, because losing typed changes is
-  worse than saving a half-finished edit.
+  screen. Unlocking again returns to the record that was selected.
+- An edit in progress is not saved into the database when the app locks. It is kept as a
+  pending edit: the draft and whether it is a new record, encrypted with the data key and
+  bound to the database UUID, in a small file in the app's own storage on this Mac.
+  Unlocking reopens it in edit mode exactly as it was, so Done applies every check and
+  Cancel restores the record. The file is deleted once reopened, never syncs, and opens
+  only with this database's key. If it cannot be written, a manual lock is refused; a
+  lock from sleep, screen lock, or quit goes ahead and says the edit was lost.
 
 ### Sync and conflicts
 
 Sync is whatever moves the file, normally iCloud Drive. The app never talks to a server.
 
-- The app reads and writes through `NSFileCoordinator` and watches the file with
-  `NSFilePresenter`. When another device changes the file, the app decrypts the new
-  version and merges it into what is open.
+- The app reads and writes through `NSFileCoordinator`. Every save is a read, merge, and
+  write in one coordinated operation: the app reads the file, merges any change made
+  elsewhere since it last read it, writes the result, and reads it back to confirm. A save
+  never overwrites a change it has not merged.
+- While a database is unlocked, the app notices changes made elsewhere and merges them into
+  what is open: through `NSFilePresenter`, when the app comes to the front, and with a
+  light check of the file's modification date every few seconds, because changes made by
+  another user account on the same Mac are not always announced. A change to the record
+  being edited is noted in the edit pane; Done still saves, by the merge rule.
+- When the file on disk carries a different header (the master password was changed by
+  another device or account), the app adopts it. The data key is unchanged, so the open
+  database keeps working, and its next save keeps the new password.
+- Saving replaces the file in a way that keeps its owner-independent permissions and access
+  control list, so a database shared by several accounts stays writable by all of them. To
+  share a database between accounts on one Mac, put it in a folder every account can write
+  to (not directly in `/Users/Shared`, whose sticky bit stops one account replacing
+  another's file).
+- An account that can read the file but not write it opens it read-only: viewing,
+  searching, and copying work; editing, deleting, and changing the password are disabled,
+  and a banner says why.
 - When iCloud reports conflicting versions (`NSFileVersion`), the app decrypts each one,
   merges them, writes the result, and marks the conflicts resolved.
 - **Merge rule:** combine records by `id`. When both sides have a record, the later
@@ -142,12 +172,14 @@ Sync is whatever moves the file, normally iCloud Drive. The app never talks to a
 
 ## Interface
 
-Interactive prototypes of these screens live in `design/prototypes/` (see `AGENTS.md`).
+Interactive prototypes of these screens are kept outside the repository (see `AGENTS.md`).
 This section is the decision; where a prototype differs, this section wins.
 
 ### macOS window
 
 Two panes: a searchable list on the left, the selected record on the right. No sidebar.
+The window's title is the open database's file name with its icon, as in a document
+window; Command- or right-clicking it shows the folder path.
 
 ```
 +-----------------------------+---------------------------------------------------+
@@ -176,6 +208,8 @@ Two panes: a searchable list on the left, the selected record on the right. No s
 - A scope menu next to the field picks All Fields (default), Account Name, Website URL,
   User Name, Password, or Notes.
 - ⌘F focuses the search field. Escape clears it.
+- Saving an edit never clears the search; a record that no longer matches stays shown until
+  another is chosen.
 
 **Detail, view mode**
 - The account name is the title. The website URL is a link that opens in the default
@@ -195,6 +229,9 @@ Two panes: a searchable list on the left, the selected record on the right. No s
   grid keeps its columns; each row gains a drag handle on the left and a remove (−)
   button on the right, and Add Login (+) sits below the grid. Dragging a row by its handle
   reorders the logins.
+- Done requires an account name, and refuses to give a new or renamed record a name
+  another record already uses, ignoring case, accents, and surrounding spaces. Several accounts at one site belong in
+  one record as several logins.
 - A new record starts with one empty login. Logins with both fields empty are dropped on
   save. Removing a login takes effect in the draft; Cancel restores the record as it was.
 - Done (⌘S or ⌘Return) saves, which updates `modified` and writes the file. Cancel
@@ -202,7 +239,29 @@ Two panes: a searchable list on the left, the selected record on the right. No s
 - New Record (⌘N) creates a record and opens it in edit mode. If it is cancelled before
   its first save, it is not kept.
 - Delete Record (⌘⌫) asks for confirmation, then writes a tombstone.
-- Lock (⌘L) locks right away.
+- The list allows several records to be selected with Shift-click and ⌘-click. With more
+  than one selected, the detail pane shows the record clicked most recently, read-only,
+  drawn as the top card of a small stack, under a banner with the count and Delete.
+  Delete Record removes them all after one confirmation, and Edit is unavailable.
+- While a record is being edited, the list, the search, and the commands that would
+  leave the record (New Record, Delete Record, New and Open Database, Export, Change
+  Master Password) are disabled, and the list and search are dimmed. Done or Cancel ends
+  the edit.
+- Records can be copied between databases: drag them from one window's list to another
+  (a plain drag copies; ⌘-drag moves, deleting the originals only after the target has
+  saved them), or Copy (⌘C) in one list and Paste (⌘V) in another. The transfer stays
+  inside the app and never uses the system clipboard; the app's record clipboard is
+  cleared on every lock. A copied record gets a new `id` in the target and keeps its
+  `created` date.
+- Records whose account names collide (ignoring case, accents, and surrounding spaces)
+  are shown with a light pink background in the list, as BibDesk shows duplicates. A
+  paste or drop that creates duplicates says how many. Done still refuses to give a new
+  or renamed record a name another record uses; duplicates only arrive by copying,
+  moving, or syncing.
+- Lock (⌘L) locks right away. An open edit becomes a pending edit (see Unlock and lock).
+- Right-clicking a record in the list offers Edit, Delete, Open Website, and Copy Website
+  URL. It has no Copy User Name or Copy Password: a record can have several logins, so
+  credentials are copied from the detail view.
 
 **Unlock screen**
 - Shows the database file name, a password field, and a Touch ID button when enabled.
@@ -261,7 +320,9 @@ The product has no import. Import from other password managers is a later featur
 
 ## Signing
 
-The app is signed and distributed under the owner's SpielSoft Apple Developer account,
-not the research account. Bundle identifiers use the SpielSoft team's prefix. Touch ID
-needs a Keychain access group, which needs that signing team; until the account is set
-up in Xcode, the master password works on its own.
+The app is signed and distributed under the owner's SpielSoft Apple Developer account.
+Until that account exists, development builds use the owner's personal team. The bundle
+ID prefix, team, and file type identifier come from the gitignored `Config/Local.xcconfig`.
+Touch ID needs a Keychain access group, which needs a signing team; builds without one
+hide Touch ID and work with the master password alone. Moving to the SpielSoft team means
+each account turns Touch ID on once more.

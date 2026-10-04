@@ -2,7 +2,6 @@
 *.spielpasswords
 *.csv
 SpielPasswords Export*.json
-*.old-export
 
 # Xcode and SwiftPM
 build/
@@ -14,3 +13,9 @@ xcuserdata/
 
 # macOS
 .DS_Store
+
+# Local build identity (see Config/Local.example.xcconfig)
+Config/Local.xcconfig
+
+# Prototypes and logo concepts stay on the owner's machine
+design/

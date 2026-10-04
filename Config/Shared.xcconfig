@@ -1,0 +1,39 @@
+// Build settings that carry identity. Safe defaults let a fresh clone build and run
+// unsigned. To use your own values, copy Local.example.xcconfig to Local.xcconfig
+// (gitignored); anything set there overrides the defaults below.
+
+// Reverse-DNS prefix for the app's bundle identifier.
+SPIEL_BUNDLE_ID_PREFIX = org.example
+
+// Identifier of the exported .spielpasswords file type. macOS associates existing
+// database files with this string, so keep it fixed once databases exist.
+SPIEL_DATABASE_TYPE_IDENTIFIER = org.example.spielpasswords.database
+
+// Apple Developer team ID. Empty builds unsigned ("Sign to Run Locally").
+DEVELOPMENT_TEAM =
+
+// macOS signing identity. "-" signs ad hoc ("Sign to Run Locally"), which needs no team.
+// Local.xcconfig sets "Apple Development" together with DEVELOPMENT_TEAM.
+CODE_SIGN_IDENTITY[sdk=macosx*] = -
+
+// The app's bundle identifier, built from the prefix above.
+PRODUCT_BUNDLE_IDENTIFIER = $(SPIEL_BUNDLE_ID_PREFIX).SpielPasswords
+
+// The entitlements file the macOS app is signed with. Touch ID keeps the database key in the
+// data-protection Keychain, which needs a keychain access group, which needs a signing team
+// (a provisioning profile). With no DEVELOPMENT_TEAM the app is signed with the plain file and
+// never offers Touch ID; with one, it is signed with the file that adds the access group.
+// The lookup works because xcconfig values are expanded when used, after Local.xcconfig has
+// set the team: with no team the name is SPIEL_ENTITLEMENTS_NONE; with one, the name does
+// not exist and the inner default applies.
+SPIEL_ENTITLEMENTS_NONE = SpielPasswords/SpielPasswords.entitlements
+SPIEL_ENTITLEMENTS_TEAM = SpielPasswords/SpielPasswords-TouchID.entitlements
+SPIEL_ENTITLEMENTS = $(SPIEL_ENTITLEMENTS_$(DEVELOPMENT_TEAM:default=NONE):default=$(SPIEL_ENTITLEMENTS_TEAM))
+
+// Release readiness. Versions (MARKETING_VERSION, CURRENT_PROJECT_VERSION) are set on the
+// target in the project file. Hardened runtime is required for notarized distribution.
+INFOPLIST_KEY_LSApplicationCategoryType = public.app-category.productivity
+INFOPLIST_KEY_NSHumanReadableCopyright = © 2026 SpielSoft
+ENABLE_HARDENED_RUNTIME[sdk=macosx*] = YES
+
+#include? "Local.xcconfig"

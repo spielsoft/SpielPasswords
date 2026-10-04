@@ -70,7 +70,7 @@ private func parseError(_ data: Data) -> DatabaseFileError? {
     }
 
     @Test func reEncodingAParsedHeaderGivesTheOriginalBytes() throws {
-        // C5 uses the header bytes as GCM additional authenticated data.
+        // Encryption uses the header bytes as GCM additional authenticated data.
         let original = validBytes()
         let parsed = try FileHeader.parse(original)
         #expect(parsed.header.encoded() == original)
@@ -216,7 +216,7 @@ private func parseError(_ data: Data) -> DatabaseFileError? {
     }
 
     @Test func lowIterationCountsAreStillReadable() throws {
-        // The 600,000 floor applies when creating, not when reading (D5).
+        // The 600,000 floor applies when creating, not when reading (DESIGN.md → Encryption).
         let parsed = try FileHeader.parse(makeHeader(iterations: 1_000).encoded())
         #expect(parsed.header.iterations == 1_000)
     }

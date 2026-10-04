@@ -375,7 +375,7 @@ private func keyBytes(_ key: SymmetricKey) -> Data {
 private let newPassword = "fake-new-master-password"
 private let newIterations: UInt32 = 2_000
 
-/// Slice C6: master password change and data-key unlock.
+/// Master password change and data-key unlock.
 @Suite struct DatabaseFilePasswordChangeTests {
     // MARK: Change password
 

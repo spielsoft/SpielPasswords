@@ -1,6 +1,6 @@
 import Foundation
 
-/// The plaintext start of a database file (slice C4, decisions D3 and D5).
+/// The plaintext start of a database file (DESIGN.md → Encryption).
 ///
 /// Big-endian layout, version 1:
 ///
@@ -13,7 +13,7 @@ import Foundation
 ///     wrapped-key length (UInt8) + wrapped key
 ///
 /// Everything after the header is the encrypted payload. The header bytes are the GCM
-/// additional authenticated data (C5), so `encoded()` of a parsed header must reproduce
+/// additional authenticated data, so `encoded()` of a parsed header must reproduce
 /// the original bytes exactly.
 struct FileHeader: Equatable {
     static let magic = Data("SPWD".utf8)

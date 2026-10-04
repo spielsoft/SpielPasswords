@@ -9,10 +9,10 @@ extension Database {
     /// one `id` (for example a record saved again after it was deleted). Then, per `id`:
     ///
     /// - The record with the latest `modified` is the candidate. When two share the
-    ///   latest `modified`, the one whose sorted-keys JSON encoding is smaller wins (D6).
-    /// - The tombstone with the latest `deletedAt` is the candidate (D9).
-    /// - With both, the tombstone wins when `deletedAt >= modified` (D7) and the record
-    ///   is dropped; otherwise the record wins and the tombstone is dropped (D8).
+    ///   latest `modified`, the one whose sorted-keys JSON encoding is smaller wins.
+    /// - The tombstone with the latest `deletedAt` is the candidate.
+    /// - With both, the tombstone wins when `deletedAt >= modified` and the record
+    ///   is dropped; otherwise the record wins and the tombstone is dropped.
     ///
     /// Records and tombstones come back sorted by `id.uuidString`. Every entry in the
     /// result is identical to one of the inputs; merge never builds a new record.
@@ -58,7 +58,7 @@ extension Database {
     }
 
     /// Whether `candidate` replaces `current`, two records with the same `id`: the later
-    /// `modified` wins, and on a tie the smaller JSON encoding does (D6).
+    /// `modified` wins, and on a tie the smaller JSON encoding does.
     private static func record(_ candidate: Record, beats current: Record) -> Bool {
         if candidate.modified != current.modified {
             return candidate.modified > current.modified

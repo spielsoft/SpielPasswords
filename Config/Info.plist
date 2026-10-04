@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>SPDatabaseTypeIdentifier</key>
+	<string>$(SPIEL_DATABASE_TYPE_IDENTIFIER)</string>
+	<key>SPRecordTransferTypeIdentifier</key>
+	<string>$(SPIEL_BUNDLE_ID_PREFIX).spielpasswords.records</string>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>SpielPasswords Database</string>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>LSHandlerRank</key>
+			<string>Owner</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>$(SPIEL_DATABASE_TYPE_IDENTIFIER)</string>
+			</array>
+		</dict>
+	</array>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>$(SPIEL_BUNDLE_ID_PREFIX).spielpasswords.records</string>
+			<key>UTTypeDescription</key>
+			<string>SpielPasswords Records Being Moved</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+		</dict>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>$(SPIEL_DATABASE_TYPE_IDENTIFIER)</string>
+			<key>UTTypeDescription</key>
+			<string>SpielPasswords Database</string>
+			<key>UTTypeIcons</key>
+			<dict>
+				<key>UTTypeIconBadgeName</key>
+				<string>DocumentBadge</string>
+				<key>UTTypeIconText</key>
+				<string>spielpasswords</string>
+			</dict>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>spielpasswords</string>
+				</array>
+			</dict>
+		</dict>
+	</array>
+</dict>
+</plist>

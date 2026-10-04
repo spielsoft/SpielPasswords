@@ -14,15 +14,15 @@ enum KeyDerivationError: Error, Equatable {
     case invalidDataKeySize
 }
 
-/// Turns the master password into the key that wraps the data key (decisions D2, D4, D5).
+/// Turns the master password into the key that wraps the data key (DESIGN.md → Encryption).
 enum KeyDerivation {
     static let derivedKeyLength = 32
     static let saltLength = 16
     /// Password length handed to `CCCalibratePBKDF`; calibration only needs a typical size.
     private static let typicalPasswordLength = 16
-    /// Floor for newly created databases (D5).
+    /// Floor for newly created databases (DESIGN.md → Encryption).
     static let minimumIterations: UInt32 = 600_000
-    /// Upper bound the file reader accepts (D5). Calibration never exceeds it, so a file
+    /// Upper bound the file reader accepts (DESIGN.md → Encryption). Calibration never exceeds it, so a file
     /// this app writes is always one it can open.
     static let maximumIterations: UInt32 = 50_000_000
 

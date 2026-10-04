@@ -15,7 +15,7 @@ extension Record {
     }
 
     /// The URL the link in the detail view opens, or nil. Only `http` and `https` URLs
-    /// with a host open (decision D10). Text with no scheme gets `https://` in front;
+    /// with a host open (DESIGN.md → Interface). Text with no scheme gets `https://` in front;
     /// anything with another scheme (`javascript:`, `file:`, `mailto:`, ...) is nil.
     public var openableURL: URL? {
         let trimmed = websiteURL.trimmingCharacters(in: .whitespacesAndNewlines)

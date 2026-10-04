@@ -1,0 +1,18 @@
+// Copy this file to Config/Local.xcconfig (gitignored) and set your own values.
+// Leave DEVELOPMENT_TEAM empty to build unsigned ("Sign to Run Locally").
+
+// Your reverse-DNS bundle identifier prefix.
+SPIEL_BUNDLE_ID_PREFIX = com.yourname
+
+// Your file type identifier for .spielpasswords databases. Keep it fixed once
+// databases exist; macOS associates existing files with it.
+SPIEL_DATABASE_TYPE_IDENTIFIER = com.yourname.spielpasswords.database
+
+// Your Apple Developer team ID, e.g. ABCDE12345. With a team, the app is signed with
+// SpielPasswords-TouchID.entitlements (Shared.xcconfig picks it), which adds the Keychain
+// access group Touch ID needs. With it empty, the app has no Touch ID and unlocks with the
+// master password alone.
+DEVELOPMENT_TEAM =
+
+// Set this only together with DEVELOPMENT_TEAM; the default "-" signs ad hoc.
+// CODE_SIGN_IDENTITY[sdk=macosx*] = Apple Development
