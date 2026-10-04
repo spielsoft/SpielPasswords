@@ -3,32 +3,30 @@
 This is the work plan. `DESIGN.md` says what to build and `AGENTS.md` says how work is
 done; this file lists the open work and how a slice runs. Each slice is done by one agent,
 briefed and then reviewed by the director. The owner settles anything the two cannot
-agree on. The core package and a working Mac app are built; what remains is below.
+agree on. The core package and the Mac app are built, released as the macOS MVP (version 0.1);
+what remains is below.
 
 ## Open work
 
-The Mac app is complete when these are done. Every app slice cleans up its verification
+Every app slice cleans up its verification
 builds: `lsregister -u` each built app, then delete it. A stray build with the default
 type identifier takes the `.spielpasswords` extension away from the owner's build.
 
 - [ ] S6. Stop: the owner tests sharing across accounts and devices — checkpoint
-- [ ] Stop and re-evaluate with the owner — checkpoint
-- [ ] iOS app (phase I)
+- [ ] iOS app (phase I) — deferred
 - [ ] Distribution (phase D)
 
 ## S6. Stop: the owner tests sharing across accounts and devices — checkpoint
 
-Ian uses one database from three accounts on this Mac, and in a shared iCloud folder if
+The owner uses one database from three accounts on this Mac, and in a shared iCloud folder if
 there is one. The director collects any problems into new slices.
-
-## Stop and re-evaluate with the owner — checkpoint
-
-The owner uses the complete Mac app daily, then the director and owner decide the iOS
-and distribution plans.
 
 ## iOS app (phase I)
 
-Not planned yet. See `DESIGN.md` → Release plan and → Interface → iOS.
+Deferred until the owner needs it on iOS and has the SpielSoft Apple Developer account:
+installing on an iPhone outside the App Store means a development install, which is
+impractical for daily use. Not planned yet. See `DESIGN.md` → Release plan and →
+Interface → iOS.
 
 ## Distribution (phase D)
 
@@ -52,7 +50,8 @@ Not planned yet. See `DESIGN.md` → Release plan.
 6. **Report.** End with: what changed (files), the test names added, the final `swift test`
    (or `xcodebuild`) result, and anything the director should look at. Do not commit.
 7. **Review.** The director reads the diff and the test output and checks it against the
-   review list below. Fixes go back to the same agent. The owner decides whether to commit.
+   review list below. Fixes go back to the same agent. The owner decides whether to commit,
+   on the feature's branch (see `AGENTS.md` → Branches and commits).
 
 ### Review list
 

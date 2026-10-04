@@ -34,21 +34,8 @@ lists the open work and how it is split into bounded steps.
 - **No local configuration.** Never commit `Config/Local.xcconfig`. It holds
   your own bundle identifier prefix and Apple team.
 
-Contributions must be original or otherwise legally compatible with the
-repository's Apache License 2.0. Unless explicitly stated otherwise, an
-accepted contribution is licensed under Apache-2.0 as described in `LICENSE`.
+## Licence of contributions
 
-## Developer Certificate of Origin
-
-Every commit must include a `Signed-off-by` trailer certifying the
-[Developer Certificate of Origin 1.1](https://developercertificate.org/). Add
-it with:
-
-```sh
-git commit --signoff
-```
-
-The sign-off uses your real name and an email address you are authorized to
-use. By signing off, you certify that you have the right to submit the change
-under the project's license. Fix a missing sign-off before review; a separate
-contributor license agreement is not required.
+Outside contributions are accepted only by pull request. Opening a pull request
+certifies that you wrote the change or have the right to submit it, and that it
+is licensed under the Apache License 2.0, as section 5 of `LICENSE` provides.

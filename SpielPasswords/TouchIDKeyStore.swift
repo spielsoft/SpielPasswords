@@ -3,6 +3,7 @@ import CryptoKit
 import Foundation
 import LocalAuthentication
 import Security
+import Synchronization
 
 /// Keeps a database's data key in the data-protection Keychain, so Touch ID can unlock the
 /// database without the master password (`DESIGN.md` → Unlock and lock). One item per
@@ -74,9 +75,9 @@ nonisolated enum TouchIDKeyStore {
         ]
     }
 
-    /// Stores `key` for the database, replacing any item already there. Needs no prompt.
-    static func save(_ key: SymmetricKey, databaseID: UUID) throws(Failure) {
-        guard isEntitled else { throw .keychain(errSecMissingEntitlement) }
+    /// The access control every item is stored with. `authenticate(reason:)` evaluates the
+    /// same one, so that what it authenticates is what the items ask for.
+    private static func accessControl() throws(Failure) -> SecAccessControl {
         var error: Unmanaged<CFError>?
         guard
             let access = SecAccessControlCreateWithFlags(
@@ -85,6 +86,13 @@ nonisolated enum TouchIDKeyStore {
             error?.release()
             throw .keychain(errSecParam)
         }
+        return access
+    }
+
+    /// Stores `key` for the database, replacing any item already there. Needs no prompt.
+    static func save(_ key: SymmetricKey, databaseID: UUID) throws(Failure) {
+        guard isEntitled else { throw .keychain(errSecMissingEntitlement) }
+        let access = try accessControl()
         var bytes = key.withUnsafeBytes { Data($0) }
         defer { bytes.resetBytes(in: 0..<bytes.count) }
 
@@ -97,14 +105,42 @@ nonisolated enum TouchIDKeyStore {
         guard status == errSecSuccess else { throw .keychain(status) }
     }
 
-    /// Reads the key, which asks for Touch ID with `reason` in the prompt. Blocks until the
-    /// prompt is answered, so call it off the main actor. Throws `.notFound` when there is
-    /// no item (including one invalidated by a change to the fingerprints) and `.cancelled`
-    /// when the user cancels the prompt.
-    static func load(
-        databaseID: UUID, context: LAContext, reason: String
-    ) throws(Failure) -> SymmetricKey {
+    /// Asks for Touch ID, once, with `reason` in the prompt, and returns the authentication
+    /// to read keys with (`TouchIDAuthentication.loadKey`). The prompt is the one that
+    /// `LAContext.evaluateAccessControl` shows, for the access control the items are stored
+    /// with; Apple documents that after it succeeds the context can be used with keychain
+    /// operations so they do not ask the user to authenticate again. That is what lets one
+    /// touch open the keys of several databases. Suspends until the prompt is answered.
+    /// Throws `.cancelled` when the user cancels or fails the prompt.
+    static func authenticate(reason: String) async throws(Failure) -> TouchIDAuthentication {
+        let access = try accessControl()
+        let context = LAContext()
+        do {
+            try await context.evaluateAccessControl(
+                access, operation: .useItem, localizedReason: reason)
+        } catch {
+            switch (error as? LAError)?.code {
+            case .userCancel, .userFallback, .systemCancel, .appCancel, .authenticationFailed,
+                .biometryLockout:
+                throw .cancelled
+            default:
+                throw .keychain(errSecAuthFailed)
+            }
+        }
+        // Only used if a read ever does prompt again, which is not expected.
         context.localizedReason = reason
+        return TouchIDAuthentication(context)
+    }
+
+    /// Reads the key with a context that `authenticate(reason:)` evaluated, so no prompt is
+    /// expected. If the Keychain asks anyway, the context's `localizedReason` is the prompt's
+    /// text, and with `interactionNotAllowed` set it fails with "interaction not allowed"
+    /// instead. Blocks if a prompt does show, so call it off the main actor. Throws
+    /// `.notFound` when there is no item (including one invalidated by a change to the
+    /// fingerprints) and `.cancelled` when the user cancels a prompt.
+    fileprivate static func load(
+        databaseID: UUID, context: LAContext
+    ) throws(Failure) -> SymmetricKey {
         var query = baseQuery(databaseID: databaseID)
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
@@ -143,6 +179,40 @@ nonisolated enum TouchIDKeyStore {
         query[kSecUseAuthenticationContext as String] = context
         let status = SecItemCopyMatching(query as CFDictionary, nil)
         return status == errSecSuccess || status == errSecInteractionNotAllowed
+    }
+}
+
+/// One Touch ID authentication that has happened (`TouchIDKeyStore.authenticate(reason:)`),
+/// which can read the keys of several databases without another touch. Made for one unlock
+/// of the app's databases and ended with `invalidate()` as soon as the last key is read, so
+/// it never outlives that moment.
+///
+/// `LAContext` is not `Sendable`, and this is read from the background work of different
+/// sessions, so the context lives in a `Mutex`: one read at a time, and the context never
+/// leaves the lock.
+nonisolated final class TouchIDAuthentication: Sendable {
+    private let context: Mutex<LAContext>
+
+    fileprivate init(_ authenticated: sending LAContext) {
+        context = Mutex(authenticated)
+    }
+
+    /// Reads the database's key with this authentication. With `allowingPrompt` false the
+    /// read can never show a prompt: if the Keychain would need one, it fails with
+    /// `.keychain(errSecInteractionNotAllowed)`. Blocks while the Keychain answers, so call it
+    /// off the main actor. Failures are `TouchIDKeyStore.load`'s.
+    func loadKey(databaseID: UUID, allowingPrompt: Bool) throws(TouchIDKeyStore.Failure)
+        -> SymmetricKey
+    {
+        try context.withLock { context throws(TouchIDKeyStore.Failure) in
+            context.interactionNotAllowed = !allowingPrompt
+            return try TouchIDKeyStore.load(databaseID: databaseID, context: context)
+        }
+    }
+
+    /// Ends the authentication: the context can no longer read anything.
+    func invalidate() {
+        context.withLock { $0.invalidate() }
     }
 }
 

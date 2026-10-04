@@ -117,6 +117,9 @@ database is created.
   does. Accepting stores the data key in the Keychain under the
   database UUID, protected by the current biometric set. Enrolling a new fingerprint or
   face invalidates the item, so the master password is needed once more.
+- One Touch ID unlock opens every open database that is locked and has Touch ID on, so
+  after launch, Lock, or sleep a single touch unlocks all the windows. A database opened
+  later asks on its own.
 - The app locks when the Mac sleeps, when the screen locks, and when the app quits. On iOS
   it locks when the app goes to the background. There is no idle timer. Lock (⌘L), and
   every automatic lock, locks all open databases at once.
@@ -177,15 +180,25 @@ This section is the decision; where a prototype differs, this section wins.
 
 ### macOS window
 
-Two panes: a searchable list on the left, the selected record on the right. No sidebar.
-The window's title is the open database's file name with its icon, as in a document
-window; Command- or right-clicking it shows the folder path.
+The window is built from the system's own components and follows Apple's apps (Preview,
+Messages, Mail); a custom control is used only where the system has none.
+
+Two panes: a searchable list on the left, the selected record on the right, as a standard
+split view. The list column is the system's full-height sidebar: it reaches into the title
+bar and holds the window buttons, as in Preview, and the title sits at the start of the
+right-hand pane. No divider lines separate the title bar, the search field, the list, or
+the detail; scrolled content fades under the bars (the system's scroll edge effect), as in
+Messages. The sidebar is always shown; there is no control to hide it. A + button in a bar
+at the bottom of the list adds a record (New Record). The window's title is the open
+database's file name with the database document icon, as in a document window; Command- or
+right-clicking it shows the folder path. The record count sits in small type directly under
+the search field.
 
 ```
 +-----------------------------+---------------------------------------------------+
-| [Search            ] [All v]| Brave                                [Edit]       |
-| 280 records                 | api-dashboard.search.brave.com          (link)    |
-|-----------------------------|---------------------------------------------------|
+| ● ● ●              [filter] | Personal.spielpasswords             [Edit]        |
+| [Q Search                 ] | Brave                                             |
+|   280 records               | api-dashboard.search.brave.com          (link)    |
 | B                           | User Name             | Password                  |
 |   Brave                     | user@example.edu  [⧉] | ExamplePassword1   [⧉]    |
 |   brave.com                 | second@example.edu[⧉] | ExamplePassword2   [⧉]    |
@@ -201,12 +214,15 @@ window; Command- or right-clicking it shows the folder path.
 - Sorted by account name, ignoring case and diacritics, with letter section headers.
   Names that start with a digit or symbol go under `#`.
 - Each row shows the account name and, under it, the host part of the website URL.
-- The count above the list shows the number of matching records.
+- Directly under the search field, in small type, the number of records, or of matches
+  while searching; it also says when the database is read-only.
 
 **Search**
 - A live filter: a case- and diacritic-insensitive substring match.
-- A scope menu next to the field picks All Fields (default), Account Name, Website URL,
-  User Name, Password, or Notes.
+- The search field is the system's sidebar search field. A filter menu button at the top
+  of the sidebar, as in Messages, picks the field searched: All Fields (default), Account
+  Name, Website URL, User Name, Password, or Notes. The button shows as active when the
+  choice is not All Fields.
 - ⌘F focuses the search field. Escape clears it.
 - Saving an edit never clears the search; a record that no longer matches stays shown until
   another is chosen.
@@ -243,10 +259,11 @@ window; Command- or right-clicking it shows the folder path.
   than one selected, the detail pane shows the record clicked most recently, read-only,
   drawn as the top card of a small stack, under a banner with the count and Delete.
   Delete Record removes them all after one confirmation, and Edit is unavailable.
-- While a record is being edited, the list, the search, and the commands that would
-  leave the record (New Record, Delete Record, New and Open Database, Export, Change
-  Master Password) are disabled, and the list and search are dimmed. Done or Cancel ends
-  the edit.
+- While a record is being edited, the list, the search-field menu, and the commands that
+  would leave the record (New Record, Delete Record, New and Open Database, Export, Change
+  Master Password) are disabled, and the list is dimmed. The system's search field cannot
+  be disabled and stays usable; the open edit stays on screen however the search changes.
+  Done or Cancel ends the edit.
 - Records can be copied between databases: drag them from one window's list to another
   (a plain drag copies; ⌘-drag moves, deleting the originals only after the target has
   saved them), or Copy (⌘C) in one list and Paste (⌘V) in another. The transfer stays
@@ -317,6 +334,10 @@ The product has no import. Import from other password managers is a later featur
 4. **iOS app.**
 5. **Distribution:** notarization and the choice between the Mac App Store and direct
    sale.
+
+Items 1 to 3 are the macOS MVP, version 0.1. Version 1.0 is the first release with the iOS
+app. The iOS app waits until the owner needs it and has the SpielSoft Apple Developer
+account, which App Store installs on iOS devices need.
 
 ## Signing
 

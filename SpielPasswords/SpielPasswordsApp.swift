@@ -24,6 +24,10 @@ import AppKit
         WindowGroup("SpielPasswords", for: DatabaseSession.ID.self) { $id in
             DatabaseWindow(appState: delegate.appState, id: id)
         }
+        // The content's minimum (720 × 420, `ContentView`) is the window's minimum, and there
+        // is no maximum but the screen. Said outright so that nothing derived from the
+        // content, as `.contentSize` does for the windows above, can cap the window.
+        .windowResizability(.contentMinSize)
         .defaultLaunchBehavior(.suppressed)
         .restorationBehavior(.disabled)
         .handlesExternalEvents(matching: [])
@@ -90,7 +94,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 /// File menu: New Database, Open Database, Open Recent, Show Database in Finder, Export.
 /// About SpielPasswords opens the About window; the Help menu has one item, a link to the
 /// repository. The View menu's sidebar and toolbar items are removed (the sidebar always
-/// shows and there is no toolbar).
+/// shows, and the toolbar holds only the search-scope button).
 /// Database menu: New Record, Delete Record, Edit, Done, Cancel Edit, Change Master Password,
 /// Use Touch ID, Lock (and Add Sample Records in Debug builds). Edit menu: Find. All act on the database
 /// of the frontmost window, and are off when none is in front. Lock locks every database.

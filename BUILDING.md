@@ -73,7 +73,8 @@ The app runs with the master password alone. Two things need a paid Apple
 Developer team, and neither is needed to build and use the Mac app:
 
 - Touch ID unlock, which stores the data key in the Keychain and needs a
-  Keychain access group tied to your signing team. It is not built yet.
+  Keychain access group tied to your signing team (see
+  `Config/Local.example.xcconfig`). A build without a team hides Touch ID.
 - Distribution, meaning notarization or the App Store.
 
 The iOS app is not built yet.

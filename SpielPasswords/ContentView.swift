@@ -12,6 +12,32 @@ struct ContentView: View {
         FileManager.default.displayName(atPath: url.path)
     }
 
+    /// The database document icon in the title bar's proxy icon. The window showed the generic
+    /// document there although Finder and the Dock show this icon for the same file, so the
+    /// bundled one is set on the button itself, after `representedURL`.
+    private static let documentIcon: NSImage? = Bundle.main
+        .url(forResource: "SpielPasswordsDocument", withExtension: "icns")
+        .flatMap { NSImage(contentsOf: $0) }
+
+    private static func showDocumentIcon(in window: NSWindow) {
+        guard setDocumentIcon(in: window) else { return }
+        // AppKit replaces the button, and with it the icon, as the title bar settles after the
+        // window opens, so the icon is put back once that has run.
+        DispatchQueue.main.async { [weak window] in
+            if let window { _ = setDocumentIcon(in: window) }
+        }
+    }
+
+    /// True when the button's icon was not ours and now is.
+    private static func setDocumentIcon(in window: NSWindow) -> Bool {
+        guard let icon = documentIcon,
+            let button = window.standardWindowButton(.documentIconButton),
+            button.image !== icon
+        else { return false }
+        button.image = icon
+        return true
+    }
+
     var body: some View {
         Group {
             switch session.state {
@@ -33,17 +59,18 @@ struct ContentView: View {
         .frame(minWidth: 720, minHeight: 420)
         // The file's display name, as Finder shows it, so the Window menu and the title bar
         // tell the databases apart. `navigationTitle` keeps SwiftUI from putting the scene's
-        // title back; the window accessor sets the title, an empty subtitle, and the proxy
-        // icon with its path menu (`representedURL`) itself, because `navigationDocument` can
-        // show the file's folder in place of the name.
+        // title back; the window accessor sets the title and the proxy icon with its path
+        // menu (`representedURL`) itself, because `navigationDocument` can show the file's
+        // folder in place of the name. There is no subtitle: the record count sits under the
+        // search field (`RecordBrowserView`).
         .navigationTitle(Self.title(for: session.databaseURL))
         .background(
             WindowReader { [url = session.databaseURL] window in
                 guard let window else { return }
                 let title = Self.title(for: url)
                 if window.title != title { window.title = title }
-                if window.subtitle != "" { window.subtitle = "" }
                 if window.representedURL != url { window.representedURL = url }
+                Self.showDocumentIcon(in: window)
             })
         // Tells the menu commands which database they act on while this is the front window.
         .focusedSceneValue(\.databaseSession, session)

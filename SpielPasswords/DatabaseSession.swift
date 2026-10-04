@@ -260,6 +260,16 @@ final class DatabaseSession: Identifiable {
     /// every read.
     private(set) var results: [Record] = []
 
+    /// The line under the search field: how many records are in the list ("N matches" while a
+    /// search is typed), and that the file cannot be changed. Empty while locked.
+    var countText: String {
+        guard isUnlocked else { return "" }
+        let count = results.count
+        let searching = !query.allSatisfy(\.isWhitespace)
+        let noun = searching ? (count == 1 ? "match" : "matches") : (count == 1 ? "record" : "records")
+        return isReadOnly ? "\(count) \(noun) · Read-only" : "\(count) \(noun)"
+    }
+
     /// The ids of records whose account names collide with another record's
     /// (`Vault.duplicateRecordIDs`), over the whole vault, not just `results`. The list
     /// shades those rows and the detail pane notes them. It depends only on the vault, so
@@ -780,11 +790,14 @@ final class DatabaseSession: Identifiable {
         unlockWithTouchID()
     }
 
-    /// Unlock with Touch ID: `TouchIDKeyStore.load` asks for the fingerprint, the file is
-    /// read the way a password unlock reads it, and `Vault.unlock(_:dataKey:)` opens it. All
-    /// of it runs off the main actor. Success takes the same path as a password unlock
-    /// (`completeUnlock`) and then refreshes the Touch ID state. Cancelling does nothing but
-    /// leave the password field for the user. The lock epoch guard is the password unlock's.
+    /// Unlock with Touch ID: `TouchIDKeyStore.authenticate` asks for the fingerprint, the key
+    /// is read with that authentication, the file is read the way a password unlock reads it,
+    /// and `Vault.unlock(_:dataKey:)` opens it. All of it runs off the main actor. Success
+    /// takes the same path as a password unlock (`completeUnlock`), refreshes the Touch ID
+    /// state, and offers the same authentication to the other locked databases
+    /// (`AppState.shareTouchIDUnlock`), so one touch opens every window. Cancelling does
+    /// nothing but leave the password field for the user. The lock epoch guard is the
+    /// password unlock's.
     func unlockWithTouchID() {
         guard case .locked(let url) = state, !isUnlocking, let databaseID,
             TouchIDKeyStore.isAvailable
@@ -794,23 +807,63 @@ final class DatabaseSession: Identifiable {
         let epoch = lockEpoch
         Task {
             defer { isUnlocking = false }
-            let outcome: Result<(vault: Vault, digest: SHA256.Digest), Error>
+            let outcome: Result<TouchIDUnlocked, Error>
             do {
                 outcome = .success(try await Self.unlockFile(at: url, databaseID: databaseID))
             } catch {
                 outcome = .failure(error)
             }
             guard lockEpoch == epoch, case .locked(let current) = state, current == url
-            else { return }
+            else {
+                // Locked meanwhile: nothing may use this touch any more.
+                if case .success(let unlocked) = outcome { unlocked.authentication.invalidate() }
+                return
+            }
             switch outcome {
             case .success(let unlocked):
-                completeUnlock(url: url, unlocked: unlocked)
+                completeUnlock(url: url, unlocked: (unlocked.vault, unlocked.digest))
                 refreshTouchIDState(for: unlocked.vault)
+                appState.shareTouchIDUnlock(from: self, using: unlocked.authentication)
             case .failure(let error):
                 unlockProblem = touchIDUnlockProblem(for: error, databaseID: databaseID)
                 refreshTouchIDUnlockAvailability()
             }
         }
+    }
+
+    /// Whether `AppState` may offer this database a Touch ID unlock that another database
+    /// just did: it is locked, nothing is unlocking it, and an item is stored for it.
+    var canUnlockWithSharedTouchID: Bool {
+        guard case .locked = state, !isUnlocking else { return false }
+        refreshTouchIDUnlockAvailability()
+        return offersTouchIDUnlock
+    }
+
+    /// Unlocks with a Touch ID authentication that another database's unlock made, so the
+    /// user is not asked again. The read can never prompt. If it fails for any reason (the
+    /// item is gone or invalidated, the file is unreadable, the Keychain refuses), the database
+    /// stays locked and says nothing: it is left as it was, and prompts by itself when its
+    /// window comes to the front, as it would have without this. In particular it does not
+    /// use up the once-per-lock prompt (`touchIDPromptedEpoch`), and a missing or invalid
+    /// item is not deleted here, because only a real prompt's failure may say so. Returns when
+    /// the attempt is over, so the caller can hand the authentication on in turn.
+    func unlockWithSharedTouchID(_ authentication: TouchIDAuthentication) async {
+        guard case .locked(let url) = state, !isUnlocking, let databaseID else { return }
+        isUnlocking = true
+        defer { isUnlocking = false }
+        let epoch = lockEpoch
+        let unlocked: (vault: Vault, digest: SHA256.Digest)
+        do {
+            unlocked = try await Self.unlockFile(
+                at: url, databaseID: databaseID, using: authentication)
+        } catch {
+            return
+        }
+        // A lock while the file was being read wins, as for any unlock.
+        guard lockEpoch == epoch, case .locked(let current) = state, current == url
+        else { return }
+        completeUnlock(url: url, unlocked: unlocked)
+        refreshTouchIDState(for: unlocked.vault)
     }
 
     /// What a failed Touch ID unlock says, if anything. An item that is gone or does not fit
@@ -842,16 +895,49 @@ final class DatabaseSession: Identifiable {
         }
     }
 
-    /// Asks for the fingerprint, reads the file, and opens it with the key. Blocks, so it
-    /// runs off the main actor. The key's bytes were zeroed by `TouchIDKeyStore.load`; the
-    /// `SymmetricKey` it returns lives on in the vault, which is the point.
+    /// What a Touch ID unlock that asked for the fingerprint brings back: the open vault, and
+    /// the authentication that can open the other databases' keys too.
+    private struct TouchIDUnlocked: Sendable {
+        let vault: Vault
+        let digest: SHA256.Digest
+        let authentication: TouchIDAuthentication
+    }
+
+    /// Asks for the fingerprint, reads the key with that authentication, reads the file, and
+    /// opens it with the key. Blocks, so it runs off the main actor. The key's bytes were
+    /// zeroed by `TouchIDKeyStore.load`; the `SymmetricKey` it returns lives on in the vault,
+    /// which is the point. If anything after the touch fails, the authentication is ended
+    /// here, since nobody else has it yet.
     @concurrent
     private nonisolated static func unlockFile(at url: URL, databaseID: UUID) async throws
+        -> TouchIDUnlocked
+    {
+        let authentication = try await TouchIDKeyStore.authenticate(
+            reason: "unlock “\(url.lastPathComponent)”")
+        do {
+            let key = try authentication.loadKey(databaseID: databaseID, allowingPrompt: true)
+            let opened = try openFile(at: url, key: key)
+            return TouchIDUnlocked(
+                vault: opened.vault, digest: opened.digest, authentication: authentication)
+        } catch {
+            authentication.invalidate()
+            throw error
+        }
+    }
+
+    /// Reads the key with an authentication that already happened, and opens the file with
+    /// it. The read is not allowed to prompt. Blocks, so it runs off the main actor.
+    @concurrent
+    private nonisolated static func unlockFile(
+        at url: URL, databaseID: UUID, using authentication: TouchIDAuthentication
+    ) async throws -> (vault: Vault, digest: SHA256.Digest) {
+        let key = try authentication.loadKey(databaseID: databaseID, allowingPrompt: false)
+        return try openFile(at: url, key: key)
+    }
+
+    private nonisolated static func openFile(at url: URL, key: SymmetricKey) throws
         -> (vault: Vault, digest: SHA256.Digest)
     {
-        let key = try TouchIDKeyStore.load(
-            databaseID: databaseID, context: LAContext(),
-            reason: "unlock “\(url.lastPathComponent)”")
         let data: Data
         do {
             data = try DatabaseFileAccess.read(url)

@@ -42,6 +42,12 @@ Interface prototypes and logo concepts live in `design/`, which is kept on the o
 machine and never committed (`.gitignore` blocks it). `DESIGN.md` is the decision; the
 prototypes only illustrate it.
 
-## Commits
+## Branches and commits
 
-Commit only when the owner asks. Stage only the files that belong to the change.
+`main` holds one commit per finished feature. Each feature is developed on its own branch
+(`feature/<name>`), where reviewed slices are committed as they land. When the owner has
+tested the branch, it is merged into `main` as a single squashed commit whose message
+describes the feature, and the branch is deleted.
+
+Commit only when the owner asks. Stage only the files that belong to the change. Push only
+when the owner asks.

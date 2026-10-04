@@ -317,6 +317,29 @@ final class AppState {
         for session in sessions { session.lock(reason: reason) }
     }
 
+    /// A Touch ID unlock opened `source`: offers the same authentication to every other
+    /// database that is locked, not being unlocked, and has a Touch ID item, one after
+    /// another, so one touch opens every window (`DatabaseSession.unlockWithSharedTouchID`).
+    /// A database that fails stays locked and prompts later by itself. A lock during the
+    /// hand-off wins: the remaining databases are skipped, and each one already reading
+    /// drops its result by its own lock epoch. The authentication is ended when the last
+    /// database has had its turn, so it is not held and is never used after a lock.
+    func shareTouchIDUnlock(from source: DatabaseSession, using authentication: TouchIDAuthentication) {
+        let others = sessions.filter { $0 !== source && $0.canUnlockWithSharedTouchID }
+        guard !others.isEmpty else {
+            authentication.invalidate()
+            return
+        }
+        let generation = lockGeneration
+        Task {
+            for session in others {
+                guard lockGeneration == generation else { break }
+                await session.unlockWithSharedTouchID(authentication)
+            }
+            authentication.invalidate()
+        }
+    }
+
     /// Registered once, from `init`. Each handler runs on the main thread (`queue: .main`),
     /// so it can assume the main actor and lock synchronously, before the Mac finishes going
     /// to sleep. The state lives as long as the app, so the observers are never removed.

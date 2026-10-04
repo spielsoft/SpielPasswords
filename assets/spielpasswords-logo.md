@@ -9,6 +9,10 @@ The logo is flat artwork, like all SpielSoft assets. Outer corner rounding, rath
 - `spielpasswords-logo-square.svg`: full-square vector variant, with the rounded-corner clip removed and the same artwork on navy extending to every corner. Use for platform-masked app icons.
 - `spielpasswords-logo-square-1024.png`: 1024 × 1024 PNG rendered from the full-square SVG. All four corners are opaque navy.
 - `spielpasswords-icon-fullbleed.svg` and `spielpasswords-icon-fullbleed-1024.png`: the same artwork with the rounded-corner clip removed, so the navy fills the whole square; the PNG is 1024 × 1024 and opaque (no alpha). These feed the app-icon pipeline, which applies its own platform mask.
+- `spielpasswords-document-icon.svg`: the vector master of the document icon, 1024 × 1024, described in the Document icon section.
+- `spielpasswords-document-icon-1024.png`: 1024 × 1024 RGBA PNG render of the document icon SVG.
+- `spielpasswords-document-icon-small.svg`, with renders `spielpasswords-document-icon-small-32.png` and `spielpasswords-document-icon-small-64.png`: the document icon simplified for 32 and 64 px.
+- `spielpasswords-document-icon-tiny.svg`, with its render `spielpasswords-document-icon-tiny-16.png`: the document icon simplified for 16 px.
 - This document: visual specification and reusable generation brief.
 
 Use the SVG itself whenever possible. Generation from prose can produce a similar character, but will not reliably reproduce the exact contours. For closer regeneration, also supply the final PNG as the primary image reference.
@@ -61,3 +65,25 @@ Create a square SpielPasswords app logo in SpielSoft's strictly flat sticker sty
 Export PNGs from the master SVG, never from another PNG. Rasterize at exactly 1024 × 1024 with alpha preserved. Keep transparent corners; do not composite the artwork onto a black or white rectangle. For an app-icon pipeline that applies its own platform mask, use a full-bleed export rather than changing the rounded presentation master.
 
 The `spielpasswords-logo-square` and `spielpasswords-icon-fullbleed` variants are those full-bleed exports: they keep every character path, position, scale, and palette fill, and remove only the outer corner clip. Generate square variants by removing that clip from the vector master and rendering the resulting SVG; do not regenerate the animal artwork or stretch the rounded PNG.
+
+## Document icon
+
+The document icon is what Finder shows for a `.spielpasswords` database file. It is separate artwork from the logo tile: the fox offering the gold key overlaps the left edge of a navy portrait page (`#012B69`) whose top-right corner is folded. The ears extend above the page and the tail rests just below its bottom edge. The surroundings are transparent and the artwork carries no text.
+
+Fine detail is lost at the smallest sizes, so two simplified versions keep the same page outline and position. The small version (32 and 64 px) shows only the fox's head and an enlarged key with its round hole and two teeth, without body, tail, or paws. The tiny version (16 px) reduces the head to ears and face and the key to a bar with a round hole. Both are drawn on whole pixels at their size.
+
+The app's `SpielPasswords/SpielPasswordsDocument.icns` takes the 16, 32, and 64 px images from the small and tiny renders and the larger sizes from `spielpasswords-document-icon-1024.png`. `Config/Info.plist` names it as `CFBundleTypeIconFile` (`SpielPasswordsDocument`) in the document type and as `UTTypeIconFile` (`SpielPasswordsDocument.icns`) in the exported database type. Rebuild it with:
+
+```sh
+mkdir SpielPasswordsDocument.iconset
+cp assets/spielpasswords-document-icon-tiny-16.png SpielPasswordsDocument.iconset/icon_16x16.png
+cp assets/spielpasswords-document-icon-small-32.png SpielPasswordsDocument.iconset/icon_16x16@2x.png
+cp assets/spielpasswords-document-icon-small-32.png SpielPasswordsDocument.iconset/icon_32x32.png
+cp assets/spielpasswords-document-icon-small-64.png SpielPasswordsDocument.iconset/icon_32x32@2x.png
+for s in 128 256 512; do
+  sips -z $s $s assets/spielpasswords-document-icon-1024.png --out SpielPasswordsDocument.iconset/icon_${s}x${s}.png
+  sips -z $((s * 2)) $((s * 2)) assets/spielpasswords-document-icon-1024.png --out SpielPasswordsDocument.iconset/icon_${s}x${s}@2x.png
+done
+iconutil -c icns SpielPasswordsDocument.iconset -o SpielPasswords/SpielPasswordsDocument.icns
+rm -r SpielPasswordsDocument.iconset
+```

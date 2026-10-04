@@ -31,26 +31,20 @@ struct RecordBrowserView: View {
     @State private var revealHandled = 0
     /// True while records dragged from a window are over this one's list.
     @State private var isDropTargeted = false
-
-    private var isSearching: Bool { !session.query.allSatisfy(\.isWhitespace) }
+    /// Always `.all`: the sidebar is never hidden (`onChange` below puts it back).
+    @State private var columnVisibility = NavigationSplitViewVisibility.all
 
     var body: some View {
         let results = session.results
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $columnVisibility) {
             // The list is always the column's root, with zero rows when nothing is shown,
-            // and the search bar is an inset on it, so the list owns the sidebar's safe-area
-            // and scroll-edge insets and its rows start right under the search controls.
-            // The root never changes with the result count, so the search bar keeps its
-            // identity, and with it keyboard focus, while typing runs the count to zero and
-            // back. The empty message is an overlay on the list, not a replacement for it.
-            // Dimmed while a record is being edited, as well as disabled.
+            // so the search field keeps its identity, and with it keyboard focus, while typing
+            // runs the count to zero and back. The empty message is an overlay on the list,
+            // not a replacement for it. Dimmed while a record is being edited, as well as
+            // disabled.
             recordList(results)
                 .opacity(session.isEditing ? 0.5 : 1)
                 .overlay { emptyState(results) }
-                .safeAreaInset(edge: .top, spacing: 0) {
-                    searchBar(count: results.count)
-                        .opacity(session.isEditing ? 0.5 : 1)
-                }
                 .animation(.easeInOut(duration: 0.15), value: session.isEditing)
                 // Records dragged from another window land here. A plain drop copies them in;
                 // a drop with ⌘ held (checked as it lands) moves them. Whether the drop is
@@ -71,6 +65,25 @@ struct RecordBrowserView: View {
                             .accessibilityHidden(true)
                     }
                 }
+                // New Record at the bottom of the column, as in Preview, where rows fade out
+                // under it (the system's scroll edge effect). Off whenever the New Record menu
+                // command is.
+                .safeAreaBar(edge: .bottom, spacing: 0) { newRecordBar }
+                // The record count, in the list's top inset, so it sits right under the search
+                // field and above the first section header, and rows fade out under it.
+                .safeAreaBar(edge: .top, spacing: 0) { countCaption }
+                // The system's sidebar search field, as in Messages. It cannot be disabled on its
+                // own (`disabled` on it or on the column leaves it live, and on the whole split
+                // view it would also disable the edit pane), so it stays usable while a record
+                // is edited. That is safe: the open edit stays on screen if the search filters
+                // it out, and the list under it is disabled.
+                .searchable(text: $session.query, placement: .sidebar, prompt: "Search")
+                .searchFocused($isSearchFocused)
+                // At the sidebar's trailing edge, as Messages' filter button.
+                .toolbar {
+                    ToolbarSpacer(.flexible)
+                    ToolbarItem { searchScopeMenu }
+                }
             .navigationSplitViewColumnWidth(min: 260, ideal: 320, max: 460)
             .toolbar(removing: .sidebarToggle)
         } detail: {
@@ -89,13 +102,19 @@ struct RecordBrowserView: View {
                 } else if let record = session.selectedRecord {
                     RecordDetailView(record: record, session: session)
                 } else if session.selectedRecords.count > 1 {
+                    // Nothing scrolls under the title bar here or in the empty pane below, so
+                    // the system would draw a separator line under the title that never goes
+                    // away (the scroll views of the other panes show it only once their
+                    // content has scrolled under the bar, as in Messages).
                     RecordsSelectedView(
                         count: session.selectedRecords.count, focused: session.focusedRecord,
                         session: session)
+                    .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
                 } else {
                     Text("No record selected")
                         .foregroundStyle(.secondaryText)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
                 }
             }
             // The notices sit in the detail pane only: on macOS 26 the sidebar floats and
@@ -104,8 +123,12 @@ struct RecordBrowserView: View {
                 FileNoticeBanners(session: session)
             }
         }
+        // Dragging the divider all the way left collapses the sidebar and writes that here;
+        // a constant `.all` binding does not bring it back, a state that is reset does.
+        .onChange(of: columnVisibility) { if columnVisibility != .all { columnVisibility = .all } }
         .onChange(of: session.searchFocusRequest) { isSearchFocused = true }
-        // The disabled search field may keep its focus flag; Escape must still cancel the edit.
+        // Starting an edit takes focus out of the search field, so Escape cancels the edit
+        // rather than being left to the field.
         .onChange(of: session.isEditing) { if session.isEditing { isSearchFocused = false } }
         .alert(
             deletionTitle(session.pendingDeletion ?? []),
@@ -145,8 +168,7 @@ struct RecordBrowserView: View {
             })
     }
 
-    /// Centred over the empty list. It takes no clicks, so the list and the search bar
-    /// stay what they are.
+    /// Centred over the empty list. It takes no clicks, so the list stays what it is.
     @ViewBuilder
     private func emptyState(_ results: [Record]) -> some View {
         if vault.database.records.isEmpty {
@@ -162,53 +184,55 @@ struct RecordBrowserView: View {
         }
     }
 
-    /// The search field on its own row, with the scope menu and the count below it.
-    /// Nothing shares the field's row, so it keeps the full width.
-    private func searchBar(count: Int) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            TextField("Search", text: $session.query)
-                .textFieldStyle(.roundedBorder)
-                .focused($isSearchFocused)
-                .onExitCommand {
-                    // Escape clears the field; with nothing to clear it leaves the field.
-                    if session.query.isEmpty { isSearchFocused = false } else { session.query = "" }
-                }
-            HStack {
-                Picker("Search in", selection: $session.scope) {
-                    ForEach(SearchScope.allCases, id: \.self) { Text($0.title) }
-                }
-                .pickerStyle(.menu)
-                .fixedSize()
-                Spacer(minLength: 8)
-                if session.isReadOnly {
-                    Image(systemName: "lock.fill")
-                        .foregroundStyle(.secondaryText)
-                        .help("Read-only: this account cannot change the file")
-                        .accessibilityLabel("Read-only")
-                }
-                Text(countText(count))
-                    .font(.caption)
-                    .foregroundStyle(.secondaryText)
-                    .lineLimit(1)
-                    .fixedSize()
-            }
+    /// "280 records" (or "3 matches", and "· Read-only"), small and secondary, under the
+    /// search field. Dimmed while a record is being edited, like the list.
+    private var countCaption: some View {
+        Text(session.countText)
             .font(.caption)
-            .frame(maxWidth: .infinity)
-        }
-        .disabled(session.isEditing)
-        .padding(.horizontal, 12)
-        .padding(.top, 8)
-        .padding(.bottom, 6)
-        // Opaque, so rows scrolling underneath do not show through; the hairline marks the
-        // edge, as in Mail.
-        .frame(maxWidth: .infinity)
-        .background(.bar)
-        .overlay(alignment: .bottom) { Divider() }
+            .foregroundStyle(.secondaryText)
+            .lineLimit(1)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 4)
+            .opacity(session.isEditing ? 0.5 : 1)
     }
 
-    private func countText(_ count: Int) -> String {
-        let noun = isSearching ? (count == 1 ? "match" : "matches") : (count == 1 ? "record" : "records")
-        return "\(count) \(noun)"
+    /// The + button under the list.
+    private var newRecordBar: some View {
+        HStack(spacing: 0) {
+            Button { session.beginNewRecord() } label: {
+                Image(systemName: "plus")
+                    .fontWeight(.medium)
+                    .frame(width: 24, height: 24)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.borderless)
+            .help("New Record")
+            .accessibilityLabel("New Record")
+            .disabled(!session.canBeginNewRecord)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+    }
+
+    /// The field the search looks in, as the filter button of Messages' sidebar. The icon is
+    /// filled when the choice is not All Fields.
+    private var searchScopeMenu: some View {
+        Menu {
+            Picker("Search In", selection: $session.scope) {
+                ForEach(SearchScope.allCases, id: \.self) { Text($0.title) }
+            }
+            .pickerStyle(.inline)
+        } label: {
+            Image(
+                systemName: session.scope == .allFields
+                    ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill")
+        }
+        .menuIndicator(.hidden)
+        .help("Search In")
+        .accessibilityLabel("Search In")
+        .disabled(session.isEditing)
     }
 
     private func recordList(_ records: [Record]) -> some View {

@@ -78,7 +78,15 @@ struct CloseGuard: NSViewRepresentable {
                 }
             }
             if window.delegate !== self {
-                swiftUIDelegate = window.delegate
+                // When another guard is in front (the view was made anew, and its guard
+                // attached before the old one went), take SwiftUI's delegate from it:
+                // the old guard is about to be freed, and SwiftUI's delegate would be lost
+                // with it, leaving messages like `windowDidResize:` with no one to answer.
+                if let previous = window.delegate as? Delegate {
+                    swiftUIDelegate = previous.swiftUIDelegate
+                } else {
+                    swiftUIDelegate = window.delegate
+                }
                 window.delegate = self
             }
         }

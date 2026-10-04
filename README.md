@@ -9,24 +9,27 @@ passwords, and copy and paste is enough to use them.
 
 ## Status
 
-The Mac app works. Touch ID unlock, merging of changes made on two devices at once,
-and an iOS app, built from the same code, are not done yet.
+The Mac app is complete. An iOS app, built from the same code, is not done yet.
 
 ## Features
 
 - One encrypted `.spielpasswords` file, stored where you choose.
+- Several databases open at once, one per window, such as a personal one and a work one.
 - Searchable list of records, filtered by all fields or by one field.
 - Several logins (user name and password) under one account name.
 - Notes on each record, and a link to the record's website.
 - Select several records and delete them together.
+- Copy records between databases by dragging, or by copy and paste. Records that share
+  an account name are shown in pink.
+- Unlock with Touch ID, in builds signed with a development team (see `BUILDING.md`).
 - Locks when the Mac sleeps, when the screen locks, and when the app quits. An edit in
   progress is kept as a pending edit and reopens when you unlock.
 - Change the master password.
-- The database file shows the app's icon in Finder, and double-clicking it opens it.
-- Sync through whatever moves the file, such as iCloud Drive. Merging changes made
-  on two devices at once is not done yet; until then, edit on one device at a time.
+- Double-clicking a database file in Finder opens it.
+- Sync through whatever moves the file, such as iCloud Drive. Each save merges what
+  other devices and accounts changed, so a database can be used from several places.
+- A database that this account cannot write opens read-only, with a note saying why.
 - Export to a plain JSON file, so your data stays readable without the app.
-- Touch ID unlock is not done yet.
 
 ## Build
 
