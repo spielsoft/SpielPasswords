@@ -13,6 +13,7 @@ private struct ExportRecord: Encodable {
     struct ExportLogin: Encodable {
         var userName: String
         var password: String
+        var info: String
     }
 
     var id: UUID
@@ -27,7 +28,7 @@ private struct ExportRecord: Encodable {
         id = record.id
         accountName = record.accountName
         websiteURL = record.websiteURL
-        logins = record.logins.map { ExportLogin(userName: $0.userName, password: $0.password) }
+        logins = record.logins.map { ExportLogin(userName: $0.userName, password: $0.password, info: $0.info) }
         notes = record.notes
         created = record.created
         modified = record.modified

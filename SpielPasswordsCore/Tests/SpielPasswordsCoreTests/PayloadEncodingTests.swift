@@ -56,6 +56,33 @@ private func roundTrip(_ database: Database) throws -> Database {
         #expect(try #require(restored.records.first).logins == logins)
     }
 
+    @Test func infoRoundTripsAndIsWrittenLikeTheOtherLoginFields() throws {
+        let login = Login(userName: "alice@example.com", password: "fake-pw", info: "was old-fake-name")
+        let database = Database(records: [makeRecord(logins: [login])], tombstones: [])
+        let restored = try roundTrip(database)
+        #expect(try #require(restored.records.first).logins == [login])
+        #expect(try #require(restored.records.first).logins.first?.info == "was old-fake-name")
+        let json = String(decoding: database.encodedPayload(), as: UTF8.self)
+        #expect(json.contains(#""info":"was old-fake-name""#))
+    }
+
+    @Test func aLoginWithoutInfoDecodesWithEmptyInfo() throws {
+        let json = Data(#"{"userName":"alice@example.com","password":"fake-pw"}"#.utf8)
+        let login = try JSONDecoder().decode(Login.self, from: json)
+        #expect(login == Login(userName: "alice@example.com", password: "fake-pw"))
+        #expect(login.info == "")
+    }
+
+    @Test func aPayloadWithoutInfoOnItsLoginsStillReads() throws {
+        let payload = Data("""
+        {"records":[{"id":"11111111-1111-1111-1111-111111111111","accountName":"Fake",
+        "websiteURL":"","logins":[{"userName":"u","password":"p"}],"notes":"",
+        "created":0,"modified":0}],"tombstones":[]}
+        """.utf8)
+        let database = try Database(payload: payload)
+        #expect(try #require(database.records.first).logins == [Login(userName: "u", password: "p", info: "")])
+    }
+
     @Test func emptyLoginsListRoundTrips() throws {
         let restored = try roundTrip(Database(records: [makeRecord(logins: [])], tombstones: []))
         #expect(try #require(restored.records.first).logins.isEmpty)

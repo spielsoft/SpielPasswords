@@ -69,6 +69,17 @@ private func makeRecord(
         #expect(try #require(database.records.first).logins == logins)
     }
 
+    @Test func aLoginWithOnlyInfoIsKept() throws {
+        var database = Database(records: [], tombstones: [])
+        let logins = [
+            Login(userName: "", password: "", info: "only-info"),
+            Login(userName: "", password: "", info: ""),
+        ]
+        database.save(makeRecord(logins: logins), now: t2)
+        #expect(try #require(database.records.first).logins
+            == [Login(userName: "", password: "", info: "only-info")])
+    }
+
     @Test func savingAnUntouchedDraftLeavesNoLogins() throws {
         var database = Database(records: [], tombstones: [])
         database.save(Record.newDraft(now: t1), now: t2)

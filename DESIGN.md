@@ -36,7 +36,7 @@ A record has these fields:
 | `id` | UUID | Stable identity, used for merge. |
 | `accountName` | String | Shown in the list and as the detail title. |
 | `websiteURL` | String | Stored as typed. Opened in the default browser when it parses as a URL. |
-| `logins` | [Login] | Ordered list, possibly empty. Each login has `userName` and `password`, both single-line strings. |
+| `logins` | [Login] | Ordered list, possibly empty. Each login has `userName`, `password`, and `info`, all single-line strings. `info` is free text about the login, such as a former user name; a stored login without it reads as empty. |
 | `notes` | String | Multi-line, free text. |
 | `created` | Date | Set once. |
 | `modified` | Date | Updated on every saved edit. Drives merge. |
@@ -44,8 +44,8 @@ A record has these fields:
 There are no custom fields.
 
 One account name can cover several logins, such as several Google accounts. Each login is
-its own user name and password pair, so view mode, edit mode, search, and copy all work on
-the same list. The order of the list is the order the owner sets, so the main login can sit
+its own user name, password, and info, so view mode, edit mode, search, and copy all work
+on the same list. The order of the list is the order the owner sets, so the main login can sit
 first. A login has no label; adding one later is an additive change to the format.
 
 A deleted record becomes a tombstone (`id`, `deletedAt`) so that merge does not bring it
@@ -221,7 +221,7 @@ the search field.
 - A live filter: a case- and diacritic-insensitive substring match.
 - The search field is the system's sidebar search field. A filter menu button at the top
   of the sidebar, as in Messages, picks the field searched: All Fields (default), Account
-  Name, Website URL, User Name, Password, or Notes. The button shows as active when the
+  Name, Website URL, User Name, Password, Info, or Notes. The button shows as active when the
   choice is not All Fields.
 - ⌘F focuses the search field. Escape clears it.
 - Saving an edit never clears the search; a record that no longer matches stays shown until
@@ -231,13 +231,14 @@ the search field.
 - The account name is the title. The website URL is a link that opens in the default
   browser. Text with no scheme opens as `https://` plus the text (`localhost:8080` is a
   host and port, not a scheme). Only `http` and `https` links open.
-- Logins show as a two-column grid, one row per login: user name on the left, password on
-  the right. Clicking a cell copies its value, and a copy icon in the cell confirms it.
-  A record with no logins says so.
+- Logins show as a three-column grid, one row per login: user name, password, and info.
+  Each value is selectable text, so part of it can be selected and copied with ⌘C. A copy
+  button at the end of each cell copies the whole value and confirms it. A record with no
+  logins says so.
 - Passwords are never masked. They show in a monospaced font so that l, 1, I, O, and 0
   look different.
-- Copied text carries the `org.nspasteboard.ConcealedType` marker so clipboard-history
-  tools skip it. There is no clipboard auto-clear.
+- Text copied with a cell's copy button carries the `org.nspasteboard.ConcealedType`
+  marker so clipboard-history tools skip it; a selection copied with ⌘C does not. There is no clipboard auto-clear.
 - Notes are selectable text. Created and modified dates sit at the bottom in small type.
 
 **Detail, edit mode**
@@ -248,7 +249,7 @@ the search field.
 - Done requires an account name, and refuses to give a new or renamed record a name
   another record already uses, ignoring case, accents, and surrounding spaces. Several accounts at one site belong in
   one record as several logins.
-- A new record starts with one empty login. Logins with both fields empty are dropped on
+- A new record starts with one empty login. Logins with all three fields empty are dropped on
   save. Removing a login takes effect in the draft; Cancel restores the record as it was.
 - Done (⌘S or ⌘Return) saves, which updates `modified` and writes the file. Cancel
   (Escape) discards the changes.
@@ -287,7 +288,7 @@ the search field.
 ### iOS
 
 The same core and views in a `NavigationStack`: the search list, then the record detail.
-At compact width each login becomes a card with the user name above the password, captioned
+At compact width each login becomes a card with the user name, password, and info stacked, captioned
 "Login 1 of 3" when there are several. In edit mode each card has a drag handle and a
 remove button in its caption row, and an Add Login button follows the last card. On
 iPad, at regular width, the app uses the Mac's two-pane layout.
@@ -308,7 +309,7 @@ readable without SpielPasswords. The file is UTF-8, pretty-printed with sorted k
       "accountName" : "Example Bank",
       "created" : "2019-04-02T10:00:00Z",
       "id" : "…",
-      "logins" : [ { "password" : "…", "userName" : "…" } ],
+      "logins" : [ { "info" : "…", "password" : "…", "userName" : "…" } ],
       "modified" : "2026-09-18T08:30:00Z",
       "notes" : "…",
       "websiteURL" : "https://bank.example.com"

@@ -137,6 +137,8 @@ struct RecordEditView: View {
                     headerCell("User Name")
                     headerCell("Password")
                         .overlay(alignment: .leading) { columnRule }
+                    headerCell("Info")
+                        .overlay(alignment: .leading) { columnRule }
                     Color.clear.frame(width: Self.removeWidth)
                 }
                 .background(.quinary)
@@ -168,7 +170,7 @@ struct RecordEditView: View {
             .overlay { RoundedRectangle(cornerRadius: 12).stroke(.separator) }
 
             Button {
-                draft.logins.append(RecordDraft.LoginRow(userName: "", password: ""))
+                draft.logins.append(RecordDraft.LoginRow(userName: "", password: "", info: ""))
             } label: {
                 Label("Add Login", systemImage: "plus")
             }
@@ -206,8 +208,8 @@ private nonisolated struct LoginDragItem: Codable, Transferable {
     }
 }
 
-/// One editable login: a drag handle, user name and password fields (the password in a
-/// monospaced font, never masked), and a remove button. Only the handle starts a drag;
+/// One editable login: a drag handle, user name, password, and info fields (the password in
+/// a monospaced font, never masked), and a remove button. Only the handle starts a drag;
 /// dropping on any row moves the dragged login there.
 private struct LoginEditRow: View {
     @Binding var row: RecordDraft.LoginRow
@@ -255,6 +257,13 @@ private struct LoginEditRow: View {
                 .frame(minWidth: 0, maxWidth: .infinity, minHeight: 44)
                 .overlay(alignment: .leading) { Rectangle().fill(.separator).frame(width: 1) }
                 .accessibilityLabel("Password, login \(number)")
+            TextField("Info", text: $row.info, prompt: Text("Info"))
+                .labelsHidden()
+                .textFieldStyle(.plain)
+                .padding(.horizontal, 14)
+                .frame(minWidth: 0, maxWidth: .infinity, minHeight: 44)
+                .overlay(alignment: .leading) { Rectangle().fill(.separator).frame(width: 1) }
+                .accessibilityLabel("Info, login \(number)")
             Button(action: onRemove) {
                 Image(systemName: "minus.circle")
                     .foregroundStyle(.errorText)

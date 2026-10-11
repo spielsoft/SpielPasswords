@@ -96,6 +96,8 @@ struct RecordDetailView: View {
                 headerCell("User Name")
                 headerCell("Password")
                     .overlay(alignment: .leading) { columnRule }
+                headerCell("Info")
+                    .overlay(alignment: .leading) { columnRule }
             }
             .background(.quinary)
             if record.logins.isEmpty {
@@ -105,7 +107,7 @@ struct RecordDetailView: View {
                     .foregroundStyle(.secondaryText)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 12)
-                    .gridCellColumns(2)
+                    .gridCellColumns(3)
                     .gridColumnAlignment(.leading)
             }
             // A login has no id of its own, and two logins can be identical, so the
@@ -116,8 +118,10 @@ struct RecordDetailView: View {
                     ? "login \(index + 1) of \(record.logins.count)" : nil
                 Divider().gridCellUnsizedAxes(.horizontal)
                 GridRow {
-                    CopyCell(value: login.userName, isPassword: false, position: position)
-                    CopyCell(value: login.password, isPassword: true, position: position)
+                    CopyCell(value: login.userName, field: .userName, position: position)
+                    CopyCell(value: login.password, field: .password, position: position)
+                        .overlay(alignment: .leading) { columnRule }
+                    CopyCell(value: login.info, field: .info, position: position)
                         .overlay(alignment: .leading) { columnRule }
                 }
             }
@@ -135,7 +139,7 @@ struct RecordDetailView: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity, alignment: .leading)
-            // The cells below say what they are ("Copy user name"), so the header would
+            // The cells below say what they are ("User name"), so the header would
             // only repeat itself.
             .accessibilityHidden(true)
     }
@@ -276,54 +280,71 @@ private struct CopyFeedback<Content: View>: View {
     }
 }
 
-/// One user name or password cell. Clicking anywhere in it copies the value; the copy icon
-/// turns into a checkmark for about 1.5 seconds (`CopyFeedback`).
-/// Long values wrap, breaking inside a word if they must, so the grid keeps its columns.
-/// An empty value shows nothing and does not copy.
+/// One user name, password, or info cell: the value as selectable text, so part of it can
+/// be selected and copied with ⌘C, and a borderless copy button at the trailing end that
+/// copies the whole value. The button's icon turns into a checkmark for about 1.5 seconds
+/// (`CopyFeedback`). Long values wrap, breaking inside a word if they must, so the grid
+/// keeps its columns. An empty value shows nothing and has no copy button.
 private struct CopyCell: View {
+    enum Field {
+        case userName, password, info
+
+        var name: String {
+            switch self {
+            case .userName: "User name"
+            case .password: "Password"
+            case .info: "Info"
+            }
+        }
+
+        var copyHelp: String {
+            switch self {
+            case .userName: "Copy user name"
+            case .password: "Copy password"
+            case .info: "Copy info"
+            }
+        }
+    }
+
     let value: String
-    let isPassword: Bool
+    let field: Field
     /// "login 2 of 3" when the record has several logins, for VoiceOver.
     var position: String?
 
-    private var spokenLabel: String {
-        let what = isPassword ? "Copy password" : "Copy user name"
-        guard let position else { return what }
-        return "\(what), \(position)"
+    private func spoken(_ text: String) -> String {
+        guard let position else { return text }
+        return "\(text), \(position)"
     }
 
     var body: some View {
         CopyFeedback(value: value, concealed: true) { isCopied, copy in
-            Button(action: copy) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(value)
-                        .font(isPassword ? .body.monospaced() : .body)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    if !value.isEmpty {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(value)
+                    .font(field == .password ? .body.monospaced() : .body)
+                    .textSelection(.enabled)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    // The value is what the cell shows (passwords are shown, not masked),
+                    // so reading it reveals nothing more than the screen does.
+                    .accessibilityLabel(spoken(field.name))
+                    .accessibilityValue(value.isEmpty ? "Empty" : value)
+                if !value.isEmpty {
+                    Button(action: copy) {
                         Image(systemName: isCopied ? "checkmark" : "doc.on.doc")
                             .foregroundStyle(isCopied ? .copiedMark : .secondaryText)
                             .imageScale(.small)
-                            .accessibilityHidden(true)
                     }
+                    .buttonStyle(.borderless)
+                    .help(field.copyHelp)
+                    .accessibilityLabel(spoken(field.copyHelp))
                 }
-                .padding(.leading, 14)
-                .padding(.trailing, 12)
-                .padding(.vertical, 8)
-                .frame(minHeight: 44, alignment: .topLeading)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(.rect)
             }
-            .buttonStyle(.plain)
-            .disabled(value.isEmpty)
-            .background(isCopied ? Color.green.opacity(0.1) : Color.clear)
-            .help(value.isEmpty ? "" : "Click to copy")
-            // Pressing it copies, so the copy is the default action. The value is what the
-            // cell shows (passwords are shown, not masked), so reading it reveals nothing
-            // more than the screen does.
-            .accessibilityLabel(spokenLabel)
-            .accessibilityValue(value.isEmpty ? "Empty" : value)
+            .padding(.leading, 14)
+            .padding(.trailing, 12)
+            .padding(.vertical, 8)
+            .frame(minHeight: 44, alignment: .topLeading)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }

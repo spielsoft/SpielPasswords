@@ -11,6 +11,7 @@ extension SearchScope {
         case .websiteURL: "Website URL"
         case .userName: "User Name"
         case .password: "Password"
+        case .info: "Info"
         case .notes: "Notes"
         }
     }

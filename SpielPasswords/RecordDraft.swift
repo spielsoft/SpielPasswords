@@ -13,6 +13,7 @@ struct RecordDraft: Equatable {
         let id = UUID()
         var userName: String
         var password: String
+        var info: String
     }
 
     /// The record as it was when editing began. Supplies `id`, `created`, and `modified`,
@@ -41,7 +42,9 @@ struct RecordDraft: Equatable {
         self.isNew = isNew
         accountName = draft.accountName
         websiteURL = draft.websiteURL
-        logins = draft.logins.map { LoginRow(userName: $0.userName, password: $0.password) }
+        logins = draft.logins.map {
+            LoginRow(userName: $0.userName, password: $0.password, info: $0.info)
+        }
         notes = draft.notes
     }
 
@@ -52,7 +55,9 @@ struct RecordDraft: Equatable {
             id: baseline.id,
             accountName: accountName,
             websiteURL: websiteURL,
-            logins: logins.map { Login(userName: $0.userName, password: $0.password) },
+            logins: logins.map {
+                Login(userName: $0.userName, password: $0.password, info: $0.info)
+            },
             notes: notes,
             created: baseline.created,
             modified: baseline.modified)

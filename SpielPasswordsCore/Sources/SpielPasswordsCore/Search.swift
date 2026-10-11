@@ -2,7 +2,7 @@ import Foundation
 
 /// Which field of a record a search looks in.
 public enum SearchScope: CaseIterable, Sendable {
-    case allFields, accountName, websiteURL, userName, password, notes
+    case allFields, accountName, websiteURL, userName, password, info, notes
 }
 
 /// Case and diacritic folding used by both matching and sorting. No locale-dependent
@@ -26,7 +26,7 @@ extension Database {
     ///
     /// Matching is a case- and diacritic-insensitive substring test on the stored text,
     /// which is never trimmed. An empty or whitespace-only query matches every record.
-    /// The user name and password scopes match any of a record's logins, and
+    /// The user name, password, and info scopes match any of a record's logins, and
     /// `.allFields` matches any of the five fields or any login.
     public func search(_ query: String, scope: SearchScope) -> [Record] {
         let sorted = sortedRecords
@@ -45,10 +45,11 @@ extension Record {
         case .websiteURL: return found(websiteURL)
         case .userName: return logins.contains { found($0.userName) }
         case .password: return logins.contains { found($0.password) }
+        case .info: return logins.contains { found($0.info) }
         case .notes: return found(notes)
         case .allFields:
             return found(accountName) || found(websiteURL) || found(notes)
-                || logins.contains { found($0.userName) || found($0.password) }
+                || logins.contains { found($0.userName) || found($0.password) || found($0.info) }
         }
     }
 

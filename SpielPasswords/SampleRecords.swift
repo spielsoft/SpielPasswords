@@ -54,7 +54,14 @@ enum SampleRecords {
         return entries.enumerated().map { index, entry in
             let logins = entry.users.map { user in
                 passwordNumber += 1
-                return Login(userName: "\(user)@example.com", password: "sample-pass-\(passwordNumber)")
+                // A few logins carry an info line, the first one a long one that wraps.
+                let info =
+                    passwordNumber == 1
+                    ? "was old.name@example.com, changed after the sample breach notice"
+                    : user.hasPrefix("sample.user") ? "" : "was old.\(user)@example.com"
+                return Login(
+                    userName: "\(user)@example.com", password: "sample-pass-\(passwordNumber)",
+                    info: info)
             }
             return Record(
                 id: UUID(uuidString: String(format: "5AB1E000-0000-4000-8000-%012d", index + 1))!,

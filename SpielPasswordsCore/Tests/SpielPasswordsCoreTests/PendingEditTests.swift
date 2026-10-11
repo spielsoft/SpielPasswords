@@ -29,6 +29,7 @@ private func richRecord() -> Record {
             Login(userName: "alice@example.com", password: "fake-password-1"),
             Login(userName: "bob", password: "fäke-pässword-2 🔑"),
             Login(userName: "", password: ""),
+            Login(userName: "carol", password: "fake-pw-3", info: "was fake-old-name"),
         ],
         notes: "line one\nline two\t\"quoted\" \\ back", created: created, modified: modified)
 }
@@ -60,7 +61,8 @@ struct PendingEditTests {
         let edit = PendingEdit(draft: richRecord(), isNew: false)
         let opened = try vault.openPendingEdit(try vault.sealPendingEdit(edit))
         #expect(opened == edit)
-        #expect(opened.draft.logins.count == 3)
+        #expect(opened.draft.logins.count == 4)
+        #expect(opened.draft.logins.last?.info == "was fake-old-name")
         #expect(opened.draft.created == created)
         #expect(opened.draft.modified == modified)
         #expect(opened.draft.created.timeIntervalSinceReferenceDate == 1_000.123456789)

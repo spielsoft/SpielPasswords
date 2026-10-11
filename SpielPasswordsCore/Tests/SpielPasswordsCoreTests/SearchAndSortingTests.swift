@@ -70,6 +70,40 @@ private func ids(_ records: [Record]) -> [UUID] { records.map(\.id) }
         #expect(ids(scopeDatabase().search("zebra", scope: .password)) == [uuid(4)])
     }
 
+    @Test func infoScopeFindsOnlyInfo() {
+        let db = Database(records: [
+            makeRecord(1, name: "zebra-name"),
+            makeRecord(2, url: "https://zebra-site.example"),
+            makeRecord(3, logins: [Login(userName: "zebra-user", password: "pw-fake-1")]),
+            makeRecord(4, logins: [Login(userName: "user-fake-4", password: "zebra-pass")]),
+            makeRecord(5, notes: "zebra-note"),
+            makeRecord(6, logins: [Login(userName: "user-fake-6", password: "pw-fake-6", info: "was zebra-old")]),
+        ], tombstones: [])
+        #expect(ids(db.search("zebra", scope: .info)) == [uuid(6)])
+    }
+
+    @Test func aSecondLoginsInfoIsFound() {
+        let db = Database(records: [
+            makeRecord(1, logins: [Login(userName: "first-fake", password: "pw-a", info: "one"),
+                                   Login(userName: "second-fake", password: "pw-b", info: "was Älter")]),
+            makeRecord(2, logins: [Login(userName: "other-fake", password: "pw-c")]),
+        ], tombstones: [])
+        #expect(ids(db.search("alter", scope: .info)) == [uuid(1)])
+        #expect(ids(db.search("alter", scope: .allFields)) == [uuid(1)])
+    }
+
+    @Test func allFieldsFindsInfo() {
+        let db = Database(records: [
+            makeRecord(1, logins: [Login(userName: "u", password: "p", info: "was old-fake")]),
+            makeRecord(2),
+        ], tombstones: [])
+        #expect(ids(db.search("old-fake", scope: .allFields)) == [uuid(1)])
+    }
+
+    @Test func infoScopeDoesNotMatchOtherFields() {
+        #expect(scopeDatabase().search("zebra", scope: .info).isEmpty)
+    }
+
     @Test func notesScopeFindsOnlyNotes() {
         #expect(ids(scopeDatabase().search("zebra", scope: .notes)) == [uuid(5)])
     }

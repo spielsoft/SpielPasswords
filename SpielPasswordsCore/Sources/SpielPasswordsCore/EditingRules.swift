@@ -20,13 +20,13 @@ extension Record {
 extension Database {
     /// Saves an edited or new record, as the interface does when an edit is finished.
     ///
-    /// Logins whose user name and password are both empty are dropped, and `modified`
+    /// Logins whose user name, password, and info are all empty are dropped, and `modified`
     /// is set to `now`. A record with the same `id` is replaced where it stands, keeping
     /// the `created` date already stored; a record with a new `id` is appended. An
     /// existing tombstone for the `id` is left alone.
     public mutating func save(_ record: Record, now: Date) {
         var saved = record
-        saved.logins.removeAll { $0.userName.isEmpty && $0.password.isEmpty }
+        saved.logins.removeAll { $0.userName.isEmpty && $0.password.isEmpty && $0.info.isEmpty }
         saved.modified = now
         if let index = records.firstIndex(where: { $0.id == saved.id }) {
             saved.created = records[index].created

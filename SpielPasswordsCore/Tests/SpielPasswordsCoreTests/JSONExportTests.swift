@@ -25,7 +25,7 @@ private func makeRecord(
 /// The expected shape, declared here so the tests do not depend on the export's own types.
 private struct ExportedFile: Decodable {
     struct ExportedRecord: Decodable {
-        struct ExportedLogin: Decodable { let userName: String; let password: String }
+        struct ExportedLogin: Decodable { let userName: String; let password: String; let info: String }
         let id: UUID
         let accountName: String
         let websiteURL: String
@@ -56,7 +56,7 @@ private func text(_ data: Data) -> String { String(decoding: data, as: UTF8.self
             makeRecord(2, name: "Beta", url: "https://beta.example", logins: [],
                        notes: "n2", created: created, modified: modified),
             makeRecord(1, name: "Alpha", url: "https://alpha.example",
-                       logins: [Login(userName: "ann", password: "pw-fake-1"),
+                       logins: [Login(userName: "ann", password: "pw-fake-1", info: "was fake-old"),
                                 Login(userName: "", password: "pw-fake-2")],
                        notes: "line one\nline \"two\"", created: created, modified: modified),
         ], tombstones: [])
@@ -71,6 +71,7 @@ private func text(_ data: Data) -> String { String(decoding: data, as: UTF8.self
             #expect(exported.modified == record.modified)
             #expect(exported.logins.map(\.userName) == record.logins.map(\.userName))
             #expect(exported.logins.map(\.password) == record.logins.map(\.password))
+            #expect(exported.logins.map(\.info) == record.logins.map(\.info))
         }
     }
 
@@ -166,7 +167,7 @@ private func text(_ data: Data) -> String { String(decoding: data, as: UTF8.self
         let db = Database(
             records: [makeRecord(
                 1, name: "Example Bank", url: "https://bank.example.com/login",
-                logins: [Login(userName: "ann", password: "pw-fake-1"),
+                logins: [Login(userName: "ann", password: "pw-fake-1", info: "was fake-old"),
                          Login(userName: "ann2", password: "pw-fake-2")],
                 notes: "fake note",
                 created: when, modified: Date(timeIntervalSince1970: 1_789_720_200))],
@@ -183,10 +184,12 @@ private func text(_ data: Data) -> String { String(decoding: data, as: UTF8.self
               "id" : "00000000-0000-0000-0000-000000000001",
               "logins" : [
                 {
+                  "info" : "was fake-old",
                   "password" : "pw-fake-1",
                   "userName" : "ann"
                 },
                 {
+                  "info" : "",
                   "password" : "pw-fake-2",
                   "userName" : "ann2"
                 }
