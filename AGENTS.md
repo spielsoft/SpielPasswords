@@ -30,7 +30,7 @@ to it.
 
 - No real credentials ever enter this repository or a test fixture. Fixtures use
   obviously fake values.
-- Never commit a `.spielpasswords` database, a JSON export, or a CSV file. `.gitignore`
+- Never commit a `.splpwd` database (or legacy `.spielpasswords` file), a JSON export, or a CSV file. `.gitignore`
   blocks all three.
 - Do not open, decrypt, or print the owner's real database, data exported from other
   apps, or exports. For import checks, report counts, column headers, and account names,

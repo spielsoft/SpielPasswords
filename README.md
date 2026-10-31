@@ -13,7 +13,7 @@ The Mac app is complete. An iOS app, built from the same code, is not done yet.
 
 ## Features
 
-- One encrypted `.spielpasswords` file, stored where you choose.
+- One encrypted `.splpwd` file, stored where you choose.
 - Several databases open at once, one per window, such as a personal one and a work one.
 - Searchable list of records, filtered by all fields or by one field.
 - Several logins (user name and password) under one account name.
@@ -57,7 +57,7 @@ changed. The file must be writable by every account, and stay so after each save
    access (with `sudo` if another account owns it):
 
    ```sh
-   sudo chmod +a "group:staff allow read,write,append,delete,readattr,writeattr,readextattr,writeextattr,readsecurity" /Users/Shared/SpielPasswords/*.spielpasswords
+   sudo chmod +a "group:staff allow read,write,append,delete,readattr,writeattr,readextattr,writeextattr,readsecurity" /Users/Shared/SpielPasswords/*.splpwd
    ```
 
 3. Check with `ls -le /Users/Shared/SpielPasswords`: each file shows a

@@ -34,7 +34,7 @@ let args = Array(CommandLine.arguments.dropFirst())
 guard let command = args.first else {
     fail("""
         usage: csv-import inspect <csv>
-               csv-import convert <csv> <out.spielpasswords> [--ignore-column "Name"]...
+               csv-import convert <csv> <out.splpwd> [--ignore-column "Name"]...
         """)
 }
 
@@ -71,7 +71,7 @@ case "convert":
         } else { positional.append(args[i]); i += 1 }
     }
     guard positional.count == 2 else {
-        fail("usage: csv-import convert <csv> <out.spielpasswords> [--ignore-column \"Name\"]...")
+        fail("usage: csv-import convert <csv> <out.splpwd> [--ignore-column \"Name\"]...")
     }
     let out = positional[1]
     if FileManager.default.fileExists(atPath: out) { fail("Refusing to overwrite \(out)") }

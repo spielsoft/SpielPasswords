@@ -56,7 +56,7 @@ bytes each.
 
 ### One file, chosen by the user
 
-Each database lives in one file with the extension `.spielpasswords`. The user picks where
+Each database lives in one file with the extension `.splpwd`. The user picks where
 it lives with the standard Open and Save panels, so it can sit in iCloud Drive, a local
 folder, a folder shared by several accounts on one Mac, or any synced folder. The app
 remembers each open file with a security-scoped bookmark and reopens them at launch. This
@@ -75,6 +75,10 @@ in Finder.
 The file is a single flat file rather than a package directory. iCloud Drive syncs each
 file in a package separately, which can leave a half-updated package on another device; a
 single file always arrives whole.
+
+The `.splpwd` extension replaces `.spielpasswords`. This changes the filename convention
+only: the database keeps its existing reverse-DNS type identifier, conforms to `public.data`,
+and uses the same encrypted file format and document icon.
 
 ### Encryption
 
@@ -196,7 +200,7 @@ the search field.
 
 ```
 +-----------------------------+---------------------------------------------------+
-| ● ● ●              [filter] | Personal.spielpasswords             [Edit]        |
+| ● ● ●              [filter] | Personal.splpwd             [Edit]        |
 | [Q Search                 ] | Brave                                             |
 |   280 records               | api-dashboard.search.brave.com          (link)    |
 | B                           | User Name             | Password                  |

@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 
 /// The Open and Save panels for database files.
 enum DatabasePanels {
-    /// Declared in `Config/Info.plist`, so macOS knows the `.spielpasswords` extension
+    /// Declared in `Config/Info.plist`, so macOS knows the `.splpwd` extension
     /// and the panels can filter by it. The identifier stays fixed when the bundle ID moves.
     private static let fileType: UTType = {
         guard let identifier = Bundle.main.object(forInfoDictionaryKey: "SPDatabaseTypeIdentifier") as? String,
@@ -82,13 +82,13 @@ private final class OpenPanelFilter: NSObject, NSOpenSavePanelDelegate {
 
     /// Plain folders are always enabled so the user can navigate. In database mode a file
     /// (a package counts as a file, since a database is a flat file) is enabled when its
-    /// extension is `spielpasswords`, whatever type macOS has registered for it.
+    /// extension is `splpwd`, whatever type macOS has registered for it.
     func panel(_ sender: Any, shouldEnable url: URL) -> Bool {
         guard databasesOnly else { return true }
         let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])
         if values?.isPackage == true { return false }
         if values?.isDirectory == true { return true }
-        return url.pathExtension.lowercased() == "spielpasswords"
+        return url.pathExtension.lowercased() == "splpwd"
     }
 }
 

@@ -1,4 +1,5 @@
 # Password data never enters the repository
+*.splpwd
 *.spielpasswords
 *.csv
 SpielPasswords Export*.json

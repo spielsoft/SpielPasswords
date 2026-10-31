@@ -35,7 +35,7 @@ cp Config/Local.example.xcconfig Config/Local.xcconfig
 Set these values in `Config/Local.xcconfig`:
 
 - `SPIEL_BUNDLE_ID_PREFIX`: the reverse-DNS prefix for your bundle identifiers.
-- `SPIEL_DATABASE_TYPE_IDENTIFIER`: the type identifier for `.spielpasswords`
+- `SPIEL_DATABASE_TYPE_IDENTIFIER`: the type identifier for `.splpwd`
   database files.
 - `DEVELOPMENT_TEAM`: your Apple Developer team ID.
 - `CODE_SIGN_IDENTITY[sdk=macosx*] = Apple Development`: uncomment it when you set a
@@ -81,5 +81,5 @@ The iOS app is not built yet.
 
 ## Keep data out of git
 
-Never commit a `.spielpasswords` database or a JSON export. `.gitignore` blocks
+Never commit a `.splpwd` database or a JSON export. `.gitignore` blocks
 both, along with CSV files. Use fake records when you test.

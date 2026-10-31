@@ -4,7 +4,7 @@
 // Your reverse-DNS bundle identifier prefix.
 SPIEL_BUNDLE_ID_PREFIX = com.yourname
 
-// Your file type identifier for .spielpasswords databases. Keep it fixed once
+// Your file type identifier for .splpwd databases. Keep it fixed once
 // databases exist; macOS associates existing files with it.
 SPIEL_DATABASE_TYPE_IDENTIFIER = com.yourname.spielpasswords.database
 

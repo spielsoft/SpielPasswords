@@ -10,7 +10,7 @@ what remains is below.
 
 Every app slice cleans up its verification
 builds: `lsregister -u` each built app, then delete it. A stray build with the default
-type identifier takes the `.spielpasswords` extension away from the owner's build.
+type identifier takes the `.splpwd` extension away from the owner's build.
 
 - [ ] S6. Stop: the owner tests sharing across accounts and devices — checkpoint
 - [ ] iOS app (phase I) — deferred
@@ -59,6 +59,6 @@ Not planned yet. See `DESIGN.md` → Release plan.
   and does file and Keychain access.
 - Every behavior has a test, and the test was seen failing first.
 - Encryption and merge: every path in the slice has a test, including the failing ones.
-- Fixtures use obviously fake values. No `.spielpasswords`, `.csv`, or export file is added.
+- Fixtures use obviously fake values. No `.splpwd`, `.csv`, or export file is added.
 - No change outside the slice's files. No new third-party dependencies.
 - Public names match the ones already in the code.

@@ -7,7 +7,7 @@ through GitHub's private vulnerability reporting: open the repository's
 Security tab and choose "Report a vulnerability". Use the subject
 `SpielPasswords security report`. Include the affected version or commit,
 impact, reproduction steps, and any suggested mitigation. Do not include real
-passwords, keys, tokens, or a real `.spielpasswords` database.
+passwords, keys, tokens, or a real `.splpwd` database.
 
 You should receive an acknowledgement within seven days. Please allow time to
 investigate and coordinate a fix before publishing details. This process does

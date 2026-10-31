@@ -3,7 +3,7 @@
 import PackageDescription
 
 // Example tool: converts a CSV exported from another password manager or a spreadsheet
-// into a .spielpasswords file through the core. Runs locally only.
+// into a .splpwd file through the core. Runs locally only.
 let package = Package(
     name: "CSVImportExample",
     platforms: [.macOS(.v26)],

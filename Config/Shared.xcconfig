@@ -5,7 +5,7 @@
 // Reverse-DNS prefix for the app's bundle identifier.
 SPIEL_BUNDLE_ID_PREFIX = org.example
 
-// Identifier of the exported .spielpasswords file type. macOS associates existing
+// Identifier of the exported .splpwd file type. macOS associates existing
 // database files with this string, so keep it fixed once databases exist.
 SPIEL_DATABASE_TYPE_IDENTIFIER = org.example.spielpasswords.database
 

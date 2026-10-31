@@ -68,7 +68,7 @@ The `spielpasswords-logo-square` and `spielpasswords-icon-fullbleed` variants ar
 
 ## Document icon
 
-The document icon is what Finder shows for a `.spielpasswords` database file. It is separate artwork from the logo tile: the fox offering the gold key overlaps the left edge of a navy portrait page (`#012B69`) whose top-right corner is folded. The ears extend above the page and the tail rests just below its bottom edge. The surroundings are transparent and the artwork carries no text.
+The document icon is what Finder shows for a `.splpwd` database file. It is separate artwork from the logo tile: the fox offering the gold key overlaps the left edge of a navy portrait page (`#012B69`) whose top-right corner is folded. The ears extend above the page and the tail rests just below its bottom edge. The surroundings are transparent and the artwork carries no text.
 
 Fine detail is lost at the smallest sizes, so two simplified versions keep the same page outline and position. The small version (32 and 64 px) shows only the fox's head and an enlarged key with its round hole and two teeth, without body, tail, or paws. The tiny version (16 px) reduces the head to ears and face and the key to a bar with a round hole. Both are drawn on whole pixels at their size.
 

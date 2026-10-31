@@ -52,7 +52,7 @@
 			<dict>
 				<key>public.filename-extension</key>
 				<array>
-					<string>spielpasswords</string>
+					<string>splpwd</string>
 				</array>
 			</dict>
 		</dict>

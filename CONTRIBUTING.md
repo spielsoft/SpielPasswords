@@ -29,7 +29,7 @@ lists the open work and how it is split into bounded steps.
   older copies, along with the normal paths.
 - **No real credentials.** Never commit real passwords, keys, or tokens.
   Fixtures use obviously fake values.
-- **No password data.** Never commit a `.spielpasswords` database, a JSON
+- **No password data.** Never commit a `.splpwd` database, a JSON
   export, or a CSV file. `.gitignore` blocks them; do not work around it.
 - **No local configuration.** Never commit `Config/Local.xcconfig`. It holds
   your own bundle identifier prefix and Apple team.
