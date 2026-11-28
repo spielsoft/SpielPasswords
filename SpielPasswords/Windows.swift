@@ -1,4 +1,3 @@
-#if os(macOS)
 import SwiftUI
 
 extension FocusedValues {
@@ -27,6 +26,10 @@ extension View {
     }
 }
 
+// The two windows below are the Mac's: a database window closes itself, answers close requests
+// through `CloseGuard`, and shows the welcome window when the last one has gone, and the welcome
+// window is built on `AppState`'s launch and New Database state, which iOS does not have.
+#if os(macOS)
 /// The content of a database window: the session the window was opened for. A window for an
 /// id with no session (a nil value, or one left from an earlier launch) has nothing to show
 /// and closes itself.

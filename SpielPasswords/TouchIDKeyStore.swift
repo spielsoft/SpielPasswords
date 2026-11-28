@@ -1,9 +1,10 @@
-#if os(macOS)
 import CryptoKit
 import Foundation
 import LocalAuthentication
 import Security
-import Synchronization
+#if os(macOS)
+import LocalAuthenticationEmbeddedUI
+#endif
 
 /// Keeps a database's data key in the data-protection Keychain, so Touch ID can unlock the
 /// database without the master password (`DESIGN.md` → Unlock and lock). One item per
@@ -13,9 +14,16 @@ import Synchronization
 /// - class `kSecClassGenericPassword`, service "SpielPasswords database key", account the
 ///   database UUID string, in the data-protection Keychain (`kSecUseDataProtectionKeychain`),
 ///   not synchronizable (`kSecAttrSynchronizable` false);
-/// - access control `kSecAttrAccessibleWhenUnlockedThisDeviceOnly` with `.biometryCurrentSet`,
-///   so it only ever leaves the Keychain through a Touch ID prompt, never leaves this Mac,
-///   and is invalidated when a fingerprint is enrolled or removed.
+/// - access control `kSecAttrAccessibleWhenUnlockedThisDeviceOnly` with `.biometryCurrentSet`
+///   on the Mac, so it only ever leaves the Keychain through a Touch ID prompt, never leaves
+///   this Mac, and is invalidated when a fingerprint is enrolled or removed; with
+///   `.userPresence` on iOS, so it leaves through the device's biometrics or its passcode,
+///   as Apple Wallet's does, and a device without Face ID or Touch ID unlocks with its
+///   passcode. The iOS item does not depend on the enrolled set, so changing a face or
+///   fingerprint leaves it in place.
+///
+/// The names in this file say Touch ID; on iOS they stand for device unlock, whose words
+/// follow the device (`DeviceUnlock`).
 ///
 /// The key bytes are never logged. The temporary copies made here are zeroed once used.
 nonisolated enum TouchIDKeyStore {
@@ -35,33 +43,65 @@ nonisolated enum TouchIDKeyStore {
 
     // MARK: Availability
 
-    /// Whether this build was signed with a Keychain access group. Without one, the
-    /// data-protection Keychain refuses the item (`errSecMissingEntitlement`), so Touch ID
-    /// is not offered. Read from the running process's own signature: the entitlement is
-    /// there exactly when `Config/Shared.xcconfig` chose the Touch ID entitlements file for
-    /// a build with a signing team. (A bad signature stops the app from launching at all, so
-    /// the entitlement being present means the group is usable.) Unsigned builds (no
-    /// signature) and ad hoc signed ones read as not entitled.
+    /// Whether this build can use the data-protection Keychain. Without a Keychain access
+    /// group, the Keychain refuses the item (`errSecMissingEntitlement`), so Touch ID is not
+    /// offered.
+    ///
+    /// On the Mac the answer is read from the running process's own signature: the
+    /// entitlement is there exactly when `Config/Shared.xcconfig` chose the Touch ID
+    /// entitlements file for a build with a signing team. (A bad signature stops the app
+    /// from launching at all, so the entitlement being present means the group is usable.)
+    /// Unsigned builds (no signature) and ad hoc signed ones read as not entitled.
+    ///
+    /// iOS has no `SecTask` API, so it asks the Keychain itself: a query for an item that
+    /// never exists, which finds nothing when the app may use the Keychain and fails with
+    /// `errSecMissingEntitlement` when it may not (a simulator build with no team). It reads
+    /// and writes nothing and shows no prompt.
     static let isEntitled: Bool = {
+        #if os(macOS)
         guard let task = SecTaskCreateFromSelf(nil),
             let value = SecTaskCopyValueForEntitlement(
                 task, "keychain-access-groups" as CFString, nil)
         else { return false }
         return (value as? [String])?.isEmpty == false
+        #else
+        let probe: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: "entitlement probe",
+            kSecUseDataProtectionKeychain as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+        ]
+        return SecItemCopyMatching(probe as CFDictionary, nil) != errSecMissingEntitlement
+        #endif
     }()
 
-    /// Whether Touch ID can be used right now: entitled, a sensor, and at least one
-    /// fingerprint enrolled.
+    /// Whether device unlock can be used right now: entitled, and on the Mac a sensor with at
+    /// least one fingerprint enrolled. On iOS the system's device-owner check is enough,
+    /// which a passcode alone satisfies; with no passcode set it is false.
     static var isAvailable: Bool {
+        #if os(macOS)
         isEntitled && isBiometryAvailable
+        #else
+        isEntitled && isDeviceOwnerAuthenticationAvailable
+        #endif
     }
 
+    #if os(macOS)
     /// A sensor with at least one fingerprint enrolled (the system's answer, no prompt).
     static var isBiometryAvailable: Bool {
         var error: NSError?
         return LAContext().canEvaluatePolicy(
             .deviceOwnerAuthenticationWithBiometrics, error: &error)
     }
+    #else
+    /// Biometrics or a passcode can authenticate the user (the system's answer, no prompt):
+    /// false only when the device has no passcode.
+    private static var isDeviceOwnerAuthenticationAvailable: Bool {
+        var error: NSError?
+        return LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: &error)
+    }
+    #endif
 
     // MARK: Item
 
@@ -77,11 +117,16 @@ nonisolated enum TouchIDKeyStore {
 
     /// The access control every item is stored with. `authenticate(reason:)` evaluates the
     /// same one, so that what it authenticates is what the items ask for.
-    private static func accessControl() throws(Failure) -> SecAccessControl {
+    fileprivate static func accessControl() throws(Failure) -> SecAccessControl {
+        #if os(macOS)
+        let flags: SecAccessControlCreateFlags = .biometryCurrentSet
+        #else
+        let flags: SecAccessControlCreateFlags = .userPresence
+        #endif
         var error: Unmanaged<CFError>?
         guard
             let access = SecAccessControlCreateWithFlags(
-                nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, .biometryCurrentSet, &error)
+                nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, flags, &error)
         else {
             error?.release()
             throw .keychain(errSecParam)
@@ -105,37 +150,51 @@ nonisolated enum TouchIDKeyStore {
         guard status == errSecSuccess else { throw .keychain(status) }
     }
 
-    /// Asks for Touch ID, once, with `reason` in the prompt, and returns the authentication
+    /// Asks for Touch ID (on iOS, Face ID, Touch ID, or the passcode), once, with `reason` in the prompt, and returns the authentication
     /// to read keys with (`TouchIDAuthentication.loadKey`). The prompt is the one that
     /// `LAContext.evaluateAccessControl` shows, for the access control the items are stored
     /// with; Apple documents that after it succeeds the context can be used with keychain
     /// operations so they do not ask the user to authenticate again. That is what lets one
     /// touch open the keys of several databases. Suspends until the prompt is answered.
     /// Throws `.cancelled` when the user cancels or fails the prompt.
-    static func authenticate(reason: String) async throws(Failure) -> TouchIDAuthentication {
-        let access = try accessControl()
-        let context = LAContext()
+    ///
+    /// On iOS the access control is `.userPresence`, so the system offers the passcode itself
+    /// when biometry is locked out, fails, or is not there; a locked-out sensor is therefore
+    /// not a cancel there, and a prompt that ends in an error other than a cancel is a
+    /// failure that says so (`.keychain`), such as a passcode that was removed meanwhile
+    /// (`LAError.passcodeNotSet`).
+    static func authenticate(
+        reason: String, using prepared: TouchIDAuthentication? = nil
+    ) async throws(Failure) -> TouchIDAuthentication {
+        let authentication: TouchIDAuthentication
+        if let prepared {
+            authentication = prepared
+        } else {
+            authentication = await TouchIDAuthentication()
+        }
         do {
-            try await context.evaluateAccessControl(
-                access, operation: .useItem, localizedReason: reason)
+            try await authentication.evaluate(reason: reason)
         } catch {
             switch (error as? LAError)?.code {
+            #if os(macOS)
             case .userCancel, .userFallback, .systemCancel, .appCancel, .authenticationFailed,
                 .biometryLockout:
                 throw .cancelled
+            #else
+            case .userCancel, .userFallback, .systemCancel, .appCancel, .authenticationFailed:
+                throw .cancelled
+            #endif
             default:
                 throw .keychain(errSecAuthFailed)
             }
         }
-        // Only used if a read ever does prompt again, which is not expected.
-        context.localizedReason = reason
-        return TouchIDAuthentication(context)
+        return authentication
     }
 
     /// Reads the key with a context that `authenticate(reason:)` evaluated, so no prompt is
-    /// expected. If the Keychain asks anyway, the context's `localizedReason` is the prompt's
-    /// text, and with `interactionNotAllowed` set it fails with "interaction not allowed"
-    /// instead. Blocks if a prompt does show, so call it off the main actor. Throws
+    /// expected. The caller forbids authentication interaction, so missing authorization
+    /// fails with "interaction not allowed" instead of showing another prompt. This is a
+    /// small synchronous Keychain operation, performed by the context's owner. Throws
     /// `.notFound` when there is no item (including one invalidated by a change to the
     /// fingerprints) and `.cancelled` when the user cancels a prompt.
     fileprivate static func load(
@@ -187,32 +246,48 @@ nonisolated enum TouchIDKeyStore {
 /// of the app's databases and ended with `invalidate()` as soon as the last key is read, so
 /// it never outlives that moment.
 ///
-/// `LAContext` is not `Sendable`, and this is read from the background work of different
-/// sessions, so the context lives in a `Mutex`: one read at a time, and the context never
-/// leaves the lock.
-nonisolated final class TouchIDAuthentication: Sendable {
-    private let context: Mutex<LAContext>
+/// LAContext and its embedded AppKit view stay on the main actor. The authenticated
+/// Keychain lookup is a small synchronous IPC operation there and explicitly forbids UI;
+/// file reads, decryption and merging still run off the main actor. This keeps context
+/// ownership checked by Swift rather than sharing a non-Sendable context across actors.
+@MainActor
+final class TouchIDAuthentication {
+    private let context = LAContext()
 
-    fileprivate init(_ authenticated: sending LAContext) {
-        context = Mutex(authenticated)
+    #if os(macOS)
+    /// Pair Apple's inline view with this exact context before evaluating access control.
+    /// The view presents system-owned biometric UI; it never receives the database key.
+    func makeEmbeddedView() -> LAAuthenticationView {
+        LAAuthenticationView(context: context, controlSize: .large)
+    }
+    #endif
+
+    /// Starting the evaluation does not block the main thread; LocalAuthentication sends
+    /// the answer asynchronously, while invalidate() remains available for cancellation.
+    fileprivate func evaluate(reason: String) async throws {
+        let access = try TouchIDKeyStore.accessControl()
+        context.localizedReason = reason
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            context.evaluateAccessControl(access, operation: .useItem, localizedReason: reason) { success, error in
+                if success {
+                    continuation.resume()
+                } else {
+                    continuation.resume(throwing: error ?? LAError(.authenticationFailed))
+                }
+            }
+        }
     }
 
-    /// Reads the database's key with this authentication. With `allowingPrompt` false the
-    /// read can never show a prompt: if the Keychain would need one, it fails with
-    /// `.keychain(errSecInteractionNotAllowed)`. Blocks while the Keychain answers, so call it
-    /// off the main actor. Failures are `TouchIDKeyStore.load`'s.
-    func loadKey(databaseID: UUID, allowingPrompt: Bool) throws(TouchIDKeyStore.Failure)
-        -> SymmetricKey
-    {
-        try context.withLock { context throws(TouchIDKeyStore.Failure) in
-            context.interactionNotAllowed = !allowingPrompt
-            return try TouchIDKeyStore.load(databaseID: databaseID, context: context)
-        }
+    /// Authentication has already happened. A key read can never show another prompt;
+    /// unavailable authorization fails closed instead. No context leaves this actor.
+    func loadKey(databaseID: UUID) throws(TouchIDKeyStore.Failure) -> SymmetricKey {
+        context.interactionNotAllowed = true
+        return try TouchIDKeyStore.load(databaseID: databaseID, context: context)
     }
 
     /// Ends the authentication: the context can no longer read anything.
     func invalidate() {
-        context.withLock { $0.invalidate() }
+        context.invalidate()
     }
 }
 
@@ -239,4 +314,3 @@ nonisolated enum TouchIDDeclined {
         Set(UserDefaults.standard.stringArray(forKey: key) ?? [])
     }
 }
-#endif

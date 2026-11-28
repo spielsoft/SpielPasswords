@@ -1,4 +1,3 @@
-#if os(macOS)
 import CryptoKit
 import Foundation
 import SpielPasswordsCore
@@ -20,6 +19,35 @@ enum DatabaseFileAccess {
         if let coordinationError { throw coordinationError }
         guard let result else { throw CocoaError(.fileReadUnknown) }
         return try result.get()
+    }
+
+    // MARK: Files iCloud has not downloaded
+
+    /// Whether the file at `url` is in iCloud with no local contents yet
+    /// (`ubiquitousItemDownloadingStatus` is `.notDownloaded`, as for a file iOS or "Optimize
+    /// Mac Storage" has evicted). Only metadata is asked for, so this never waits for a
+    /// download, and it is false for a file that is not in iCloud or whose state cannot be
+    /// read. A coordinated read of such a file waits for the download; callers that must not
+    /// wait ask first and start the download themselves (`startDownload(of:)`).
+    nonisolated static func isAwaitingDownload(_ url: URL) -> Bool {
+        var fresh = url  // The URL caches resource values; ask again each time.
+        fresh.removeAllCachedResourceValues()
+        let values = try? fresh.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey])
+        return values?.ubiquitousItemDownloadingStatus == .notDownloaded
+    }
+
+    /// Asks iCloud to download the file. Returns at once; the download goes on in the
+    /// background (`isAwaitingDownload(_:)` turns false when it is done).
+    nonisolated static func startDownload(of url: URL) throws {
+        try FileManager.default.startDownloadingUbiquitousItem(at: url)
+    }
+
+    /// Why iCloud's last attempt to download the file failed, if it did.
+    nonisolated static func downloadError(of url: URL) -> Error? {
+        var fresh = url
+        fresh.removeAllCachedResourceValues()
+        return (try? fresh.resourceValues(forKeys: [.ubiquitousItemDownloadingErrorKey]))?
+            .ubiquitousItemDownloadingError
     }
 
     nonisolated static func digest(of data: Data) -> SHA256.Digest {
@@ -48,20 +76,33 @@ enum DatabaseFileAccess {
 
         /// Fits "Read-only: <reason>." in the banner.
         var message: String {
+            #if os(iOS)
+            switch self {
+            case .file: "SpielPasswords does not have permission to change the file"
+            case .folder: "the file's location does not let SpielPasswords replace the file"
+            case .stickyFolder: "the file's folder is shared, and only the owner of a file in it can replace the file"
+            case .volume: "the storage the file is on is read-only"
+            }
+            #else
             switch self {
             case .file: "this account does not have permission to change the file"
             case .folder: "this account does not have permission to replace files in the file's folder"
             case .stickyFolder: "the file's folder is shared, and only the owner of a file in it can replace the file"
             case .volume: "the disk the file is on is read-only"
             }
+            #endif
         }
     }
 
     /// Checks, without writing anything, whether this account may save to the file at `url`:
     /// - `access(2)` with `W_OK` on the file (it honours permission bits, ACLs, immutable
     ///   flags, and read-only volumes), and
-    /// - if the folder has the sticky bit, that the file belongs to this account (or the
-    ///   folder does, or this is root), because otherwise the swap is refused.
+    /// - on the Mac, if the folder has the sticky bit, that the file belongs to this account
+    ///   (or the folder does, or this is root), because otherwise the swap is refused.
+    /// On iOS only the first check applies. The app's files are in its own container or
+    /// come from the document picker, so there are no shared sticky folders and no other
+    /// accounts to compare with; `access` is the answer the sandbox gives without writing,
+    /// and a write probe would have to write to the user's file.
     /// The folder is not tested with `access`: the sandbox grants the app the file only, so
     /// such a test would fail for every database. Whether the folder allows replacing the
     /// file shows up as a permission error on save (`isPermissionError`), which makes the
@@ -77,6 +118,7 @@ enum DatabaseFileAccess {
             default: return .writable
             }
         }
+        #if os(macOS)
         var folderInfo = stat()
         var fileInfo = stat()
         guard stat(url.deletingLastPathComponent().path, &folderInfo) == 0,
@@ -88,6 +130,7 @@ enum DatabaseFileAccess {
         {
             return .notWritable(.stickyFolder)
         }
+        #endif
         return .writable
     }
 
@@ -309,14 +352,17 @@ enum DatabaseFileAccess {
     /// Puts `data` in the file at `url` so that a reader sees the old or the new content,
     /// never half of it, and an existing file keeps its permissions, group, and access
     /// control list. The data goes into a temporary file in the item-replacement directory,
-    /// which is removed on every path, and `replaceItemAt` (default options, which keep the
-    /// original's metadata) swaps it in. Measured, `replaceItemAt` keeps the access control
-    /// list and extended attributes but gives a file from the item-replacement directory
-    /// mode `0600` and the account's group, so the original's mode (and its group, where
-    /// this account may set it) is put back right after the swap, and the file is checked:
-    /// if its mode is still not the original's, the result is false (the content was
-    /// written and the swap is done). True otherwise, and for a new file. The owner becomes this account. A new file is moved into place and has
-    /// the permissions any new file gets. Call it inside a coordinated write.
+    /// which is removed on every path. Before the swap the temporary file is given the
+    /// original's mode and group (the group only where this account may set it), so the
+    /// file is never in place with other permissions. `replaceItemAt` (default options,
+    /// which keep the original's metadata, including the access control list and extended
+    /// attributes) swaps it in. After the swap the original's mode and group are put back
+    /// again if they differ, and the file is checked: if its mode is still not the
+    /// original's, the result is false (the content was written and the swap is done).
+    /// True otherwise, and for a new file. On iOS, which has no accounts or groups to keep,
+    /// nothing is put back after the swap and the result is true. The owner becomes this
+    /// account. A new file is moved into place and has the permissions any new file gets.
+    /// Call it inside a coordinated write.
     @discardableResult
     nonisolated static func replaceContents(of url: URL, with data: Data) throws -> Bool {
         let fileManager = FileManager.default
@@ -326,25 +372,36 @@ enum DatabaseFileAccess {
         defer { try? fileManager.removeItem(at: directory) }
 
         let temporary = directory.appendingPathComponent("database", isDirectory: false)
+        var original = stat()
+        let hasOriginal = stat(url.path, &original) == 0
+        let mode = original.st_mode & 0o7777
         let descriptor = open(temporary.path, O_WRONLY | O_CREAT | O_EXCL, 0o666)
         guard descriptor >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
         let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
         try handle.write(contentsOf: data)
+        if hasOriginal {
+            // After the write, which clears set-id bits. The group only sticks if we may.
+            _ = fchown(descriptor, uid_t.max, original.st_gid)
+            _ = fchmod(descriptor, mode)
+        }
         try handle.synchronize()
         try handle.close()
 
-        var original = stat()
-        guard stat(url.path, &original) == 0 else {
+        guard hasOriginal else {
             try fileManager.moveItem(at: temporary, to: url)
             return true
         }
         _ = try fileManager.replaceItemAt(
             url, withItemAt: temporary, backupItemName: nil, options: [])
-        let mode = original.st_mode & 0o7777
+        #if os(macOS)
         _ = chmod(url.path, mode)
         _ = chown(url.path, uid_t.max, original.st_gid)  // Only succeeds if we may.
         var replaced = stat()
         return stat(url.path, &replaced) == 0 && replaced.st_mode & 0o7777 == mode
+        #else
+        // iOS has no accounts or groups to keep: the sandbox owns the file's permissions.
+        return true
+        #endif
     }
 
     /// Writes a database that is being made (`AppState.createDatabase`): the same
@@ -415,4 +472,3 @@ enum DatabaseFileAccess {
         }
     }
 }
-#endif

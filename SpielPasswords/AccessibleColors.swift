@@ -1,6 +1,10 @@
+import SwiftUI
+
 #if os(macOS)
 import AppKit
-import SwiftUI
+#else
+import UIKit
+#endif
 
 /// Colours for text and small symbols that meet WCAG AA (4.5:1 for text, 3:1 for symbols)
 /// on the window, sidebar, and tinted banner backgrounds in both appearances. The system's
@@ -35,12 +39,20 @@ extension Color {
 
     /// A colour that follows the window's appearance.
     static func adaptive(light: RGBA, dark: RGBA) -> Color {
+        #if os(macOS)
         Color(
             nsColor: NSColor(name: nil) { appearance in
                 let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
                 let c = isDark ? dark : light
                 return NSColor(srgbRed: c.0, green: c.1, blue: c.2, alpha: c.3)
             })
+        #else
+        Color(
+            uiColor: UIColor { traits in
+                let c = traits.userInterfaceStyle == .dark ? dark : light
+                return UIColor(red: c.0, green: c.1, blue: c.2, alpha: c.3)
+            })
+        #endif
     }
 }
 
@@ -49,4 +61,3 @@ extension Color {
 func announce(_ text: String) {
     AccessibilityNotification.Announcement(text).post()
 }
-#endif

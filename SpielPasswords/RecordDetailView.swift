@@ -1,17 +1,51 @@
-#if os(macOS)
 import SpielPasswordsCore
 import SwiftUI
 
 /// The right-hand pane in view mode (`DESIGN.md` → Detail, view mode). It only displays
 /// the record; `openableURL` and the rest are the core's. Edit opens a draft in the session
-/// (`RecordEditView` shows it); its ⌘E shortcut is on the Database menu item.
+/// (`RecordEditView` shows it): a button in the title row on the Mac, where ⌘E is on the
+/// Database menu item, and in the navigation bar on iOS.
+///
+/// The logins are the Mac's grid. On iOS a narrow detail pane, compact width, or
+/// accessibility text size uses cards (`compactBody`), which end with Delete Record.
 struct RecordDetailView: View {
     let record: Record
     let session: DatabaseSession
     /// False for the card of a multiple selection: no Edit button, everything else as usual.
     var allowsEditing = true
 
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    #endif
+
     var body: some View {
+        #if os(iOS)
+        GeometryReader { geometry in
+            // Three readable columns need room for their text, 44-point copy controls,
+            // and the grid's margins. A regular size class alone does not guarantee it.
+            if geometry.size.width < 640 || horizontalSizeClass == .compact
+                || dynamicTypeSize.isAccessibilitySize
+            {
+                compactBody
+            } else {
+                gridBody
+            }
+        }
+        .toolbar {
+            if allowsEditing {
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Edit") { session.beginEditing() }
+                        .disabled(!session.canBeginEditing)
+                }
+            }
+        }
+        #else
+        gridBody
+        #endif
+    }
+
+    private var gridBody: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 titleRow
@@ -46,10 +80,12 @@ struct RecordDetailView: View {
                 }
                 websiteLink
             }
+            #if os(macOS)
             if allowsEditing {
                 Button("Edit") { session.beginEditing() }
                     .disabled(!session.canBeginEditing)
             }
+            #endif
         }
     }
 
@@ -74,6 +110,10 @@ struct RecordDetailView: View {
                     .lineLimit(2)
                     .truncationMode(.middle)
                     .contextMenu { Button("Copy Link", action: copy) }
+                    #if os(iOS)
+                    CompactCopyButton(
+                        isCopied: isCopied, label: "Copy website URL", action: copy)
+                    #else
                     Button(action: copy) {
                         Image(systemName: isCopied ? "checkmark" : "doc.on.doc")
                             .foregroundStyle(isCopied ? .copiedMark : .secondaryText)
@@ -82,6 +122,7 @@ struct RecordDetailView: View {
                     .buttonStyle(.plain)
                     .help("Copy website URL")
                     .accessibilityLabel("Copy website URL")
+                    #endif
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -147,6 +188,134 @@ struct RecordDetailView: View {
     private var columnRule: some View {
         Rectangle().fill(.separator).frame(width: 1)
     }
+
+    // MARK: Compact (iOS)
+
+    #if os(iOS)
+    /// An inset-grouped list: the title, a card for the website, a card for each login with
+    /// its values stacked, then the notes, the dates, and Delete Record.
+    private var compactBody: some View {
+        List {
+            Section {
+                compactTitle
+            }
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+            .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
+            compactWebsite
+            if record.logins.isEmpty {
+                Section("Logins") {
+                    Text("No logins")
+                        .foregroundStyle(.secondaryText)
+                }
+            }
+            // A login has no id of its own, and two logins can be identical, so the
+            // position identifies the card.
+            ForEach(Array(record.logins.enumerated()), id: \.offset) { index, login in
+                compactLogin(login, index: index)
+            }
+            // Always shown, like the login rows. Empty notes keep one line's height, so the
+            // section reads as empty rather than missing.
+            Section("Notes") {
+                Text(record.notes)
+                    .keepsOneLine(when: record.notes.isEmpty)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityLabel("Notes")
+                    .accessibilityValue(record.notes.isEmpty ? "Empty" : record.notes)
+            }
+            Section {
+                dates
+            }
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+            .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
+            if allowsEditing {
+                Section {
+                    Button("Delete Record", role: .destructive) { session.requestDelete() }
+                        .disabled(!session.canDeleteRecord)
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        // A fresh identity per record, so copy confirmations never carry over to another one.
+        .id(record.id)
+    }
+
+    private var compactTitle: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(record.accountName)
+                .font(.title.weight(.bold))
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityAddTraits(.isHeader)
+            if session.duplicateIDs.contains(record.id) {
+                Text("Another record has the same name.")
+                    .font(.callout)
+                    .foregroundStyle(.duplicateText)
+            }
+        }
+    }
+
+    /// The website URL as its own card, as `websiteLink` treats it: a link when
+    /// `openableURL` accepts it, plain text otherwise, nothing when empty, with a copy
+    /// button that copies the normalized URL (or the text as typed) unconcealed.
+    @ViewBuilder
+    private var compactWebsite: some View {
+        let text = record.websiteURL
+        if !text.allSatisfy(\.isWhitespace) {
+            let url = record.openableURL
+            Section {
+                CopyFeedback(value: url?.absoluteString ?? text, concealed: false) { isCopied, copy in
+                    HStack(spacing: 8) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Website URL")
+                                .font(.caption)
+                                .foregroundStyle(.secondaryText)
+                                .accessibilityHidden(true)
+                            Group {
+                                if let url {
+                                    Link(text, destination: url)
+                                } else {
+                                    Text(text).foregroundStyle(.secondaryText)
+                                }
+                            }
+                            .lineLimit(3)
+                            .truncationMode(.middle)
+                            .contextMenu { Button("Copy Link", action: copy) }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        CompactCopyButton(
+                            isCopied: isCopied, label: "Copy website URL", action: copy)
+                    }
+                }
+            }
+        }
+    }
+
+    /// One login's card: the user name, password, and info, each with its label above it,
+    /// captioned "Login 1 of 3" when there are several. All three fields always show.
+    @ViewBuilder
+    private func compactLogin(_ login: Login, index: Int) -> some View {
+        let count = record.logins.count
+        if count > 1 {
+            Section("Login \(index + 1) of \(count)") {
+                compactFields(of: login, position: "login \(index + 1) of \(count)")
+            }
+        } else {
+            Section {
+                compactFields(of: login, position: nil)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func compactFields(of login: Login, position: String?) -> some View {
+        CompactLoginField(value: login.userName, field: .userName, position: position)
+        CompactLoginField(value: login.password, field: .password, position: position)
+        CompactLoginField(value: login.info, field: .info, position: position)
+    }
+    #endif
 
     // MARK: Notes and dates
 
@@ -289,6 +458,15 @@ private struct CopyCell: View {
     enum Field {
         case userName, password, info
 
+        /// The label shown above a value on a card (`CompactLoginField`).
+        var title: String {
+            switch self {
+            case .userName: "User Name"
+            case .password: "Password"
+            case .info: "Info"
+            }
+        }
+
         var name: String {
             switch self {
             case .userName: "User name"
@@ -330,6 +508,10 @@ private struct CopyCell: View {
                     .accessibilityLabel(spoken(field.name))
                     .accessibilityValue(value.isEmpty ? "Empty" : value)
                 if !value.isEmpty {
+                    #if os(iOS)
+                    CompactCopyButton(
+                        isCopied: isCopied, label: spoken(field.copyHelp), action: copy)
+                    #else
                     Button(action: copy) {
                         Image(systemName: isCopied ? "checkmark" : "doc.on.doc")
                             .foregroundStyle(isCopied ? .copiedMark : .secondaryText)
@@ -338,6 +520,7 @@ private struct CopyCell: View {
                     .buttonStyle(.borderless)
                     .help(field.copyHelp)
                     .accessibilityLabel(spoken(field.copyHelp))
+                    #endif
                 }
             }
             .padding(.leading, 14)
@@ -345,6 +528,80 @@ private struct CopyCell: View {
             .padding(.vertical, 8)
             .frame(minHeight: 44, alignment: .topLeading)
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+#if os(iOS)
+extension View {
+    /// Keeps one line's height for an empty text, which would otherwise take none, so a row
+    /// whose value is empty still shows as a row.
+    @ViewBuilder
+    fileprivate func keepsOneLine(when isEmpty: Bool) -> some View {
+        if isEmpty { lineLimit(1, reservesSpace: true) } else { self }
+    }
+}
+
+/// The copy button of a card's row: a borderless icon that turns into a checkmark while
+/// `isCopied`, with a touch target of the size the system asks for.
+private struct CompactCopyButton: View {
+    let isCopied: Bool
+    let label: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: isCopied ? "checkmark" : "doc.on.doc")
+                .foregroundStyle(isCopied ? .copiedMark : .secondaryText)
+                .frame(width: 44, height: 44)
+                .contentShape(.rect)
+        }
+        // Inside a list row a plain button would make the whole row the button.
+        .buttonStyle(.borderless)
+        .accessibilityLabel(label)
+    }
+}
+
+/// One user name, password, or info value on a login's card: its label above, the value as
+/// selectable text (monospaced for a password) and a copy button at the trailing end that
+/// copies the whole value and confirms it (`CopyFeedback`). An empty value keeps its line
+/// with nothing in it, which VoiceOver reads as "Empty", and has no copy button.
+private struct CompactLoginField: View {
+    let value: String
+    let field: CopyCell.Field
+    /// "login 2 of 3" when the record has several logins, for VoiceOver.
+    var position: String?
+
+    private func spoken(_ text: String) -> String {
+        guard let position else { return text }
+        return "\(text), \(position)"
+    }
+
+    var body: some View {
+        CopyFeedback(value: value, concealed: true) { isCopied, copy in
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(field.title)
+                        .font(.caption)
+                        .foregroundStyle(.secondaryText)
+                        .accessibilityHidden(true)
+                    Text(value)
+                        .font(field == .password ? .body.monospaced() : .body)
+                        // An empty value still takes one line, so the row keeps its height.
+                        .keepsOneLine(when: value.isEmpty)
+                        .textSelection(.enabled)
+                        .multilineTextAlignment(.leading)
+                        // The value is what the card shows (passwords are shown, not
+                        // masked), so reading it reveals nothing more than the screen does.
+                        .accessibilityLabel(spoken(field.name))
+                        .accessibilityValue(value.isEmpty ? "Empty" : value)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if !value.isEmpty {
+                    CompactCopyButton(
+                        isCopied: isCopied, label: spoken(field.copyHelp), action: copy)
+                }
+            }
         }
     }
 }

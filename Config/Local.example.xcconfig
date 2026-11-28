@@ -8,10 +8,10 @@ SPIEL_BUNDLE_ID_PREFIX = com.yourname
 // databases exist; macOS associates existing files with it.
 SPIEL_DATABASE_TYPE_IDENTIFIER = com.yourname.spielpasswords.database
 
-// Your Apple Developer team ID, e.g. ABCDE12345. With a team, the app is signed with
-// SpielPasswords-TouchID.entitlements (Shared.xcconfig picks it), which adds the Keychain
-// access group Touch ID needs. With it empty, the app has no Touch ID and unlocks with the
-// master password alone.
+// Your Apple Developer team ID, e.g. ABCDE12345. With a team, the Mac app is signed with
+// SpielPasswords-TouchID.entitlements and iOS builds with SpielPasswords-iOS.entitlements
+// (Shared.xcconfig picks them); both add the Keychain access group device unlock needs. With
+// it empty, the app has no device unlock and unlocks with the master password alone.
 DEVELOPMENT_TEAM =
 
 // Set this only together with DEVELOPMENT_TEAM; the default "-" signs ad hoc.

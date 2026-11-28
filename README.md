@@ -1,35 +1,48 @@
 # SpielPasswords
 
-SpielPasswords is a small password manager for Apple platforms. It keeps your
-records in one encrypted file that you choose, so the file can sit in iCloud
-Drive or any folder you sync. There is no server and no account.
+SpielPasswords is a password manager for Mac, iPhone and iPad. Keep separate
+password databases for different parts of your life, with several logins grouped
+under each account. Each database is an encrypted `.splpwd` file stored where you
+choose. SpielSoft has no password server and requires no SpielSoft account.
 
-It stays small on purpose. A record is a few text fields. You make up your own
-passwords, and copy and paste is enough to use them.
+## Platforms and release status
 
-## Status
+- macOS 26 or later, using the native Mac app.
+- iOS and iPadOS 26.5 or later, using the universal iPhone/iPad app.
 
-The Mac app is complete. An iOS app, built from the same code, is not done yet.
+The Mac, iPhone and iPad apps are implemented from shared code. App Store release
+preparation is underway; final device acceptance and distribution validation remain
+open. See [`DEVICE-SUPPORT.md`](DEVICE-SUPPORT.md) for the evidence and remaining
+release checks. Successful builds alone do not establish that every supported device
+has been tested.
 
 ## Features
 
-- One encrypted `.splpwd` file, stored where you choose.
-- Several databases open at once, one per window, such as a personal one and a work one.
-- Searchable list of records, filtered by all fields or by one field.
-- Several logins (user name and password) under one account name.
-- Notes on each record, and a link to the record's website.
-- Select several records and delete them together.
-- Copy records between databases by dragging, or by copy and paste. Records that share
-  an account name are shown in pink.
-- Unlock with Touch ID, in builds signed with a development team (see `BUILDING.md`).
-- Locks when the Mac sleeps, when the screen locks, and when the app quits. An edit in
-  progress is kept as a pending edit and reopens when you unlock.
-- Change the master password.
-- Double-clicking a database file in Finder opens it.
-- Sync through whatever moves the file, such as iCloud Drive. Each save merges what
-  other devices and accounts changed, so a database can be used from several places.
-- A database that this account cannot write opens read-only, with a note saying why.
-- Export to a plain JSON file, so your data stays readable without the app.
+- Independent encrypted database files for personal, work or other use. Keep them
+  locally, in iCloud Drive, or in another synced folder you choose.
+- Several logins under one account name, each with its own user name, password and
+  info field, plus a shared website and account notes.
+- Multiple open databases: separate windows on Mac and iPad, and a database list on
+  iPhone. Copy records between databases; Mac and iPad also support dragging records
+  between windows.
+- Search across records or within a chosen field. Changes save as you edit, with Undo
+  and Cancel available while editing.
+- Master-password unlock, with optional Touch ID on supported Macs or device
+  authentication on iPhone and iPad (Face ID, Touch ID or the device passcode).
+  Device unlock requires appropriate signing; see [`BUILDING.md`](BUILDING.md).
+- Automatic locking on Mac sleep/screen lock and app quit. On iOS, databases lock
+  when the device locks, when the app is closed, or on return after more than five
+  minutes away. Short app switches allow copying and pasting into another app.
+- File-based sync: each save merges changes from other copies. Your chosen storage
+  provider moves the encrypted file between devices; keep a separate backup too.
+- Read-only access when a database cannot be written, and Save As recovery if a save
+  fails.
+- JSON export for moving records to another tool. Exports are unencrypted and need
+  the same care as the passwords they contain.
+
+SpielPasswords does not generate passwords or provide browser AutoFill. You supply
+your passwords and copy the values you need. A forgotten master password cannot be
+recovered by SpielSoft; optional device unlock is not a substitute for keeping it safe.
 
 ## Build
 
@@ -82,6 +95,7 @@ database file is protected. A forgotten master password cannot be recovered.
 - [`AGENTS.md`](AGENTS.md) describes how work is carried out.
 - [`SLICES.md`](SLICES.md) lists the open work and how a slice runs.
 - [`BUILDING.md`](BUILDING.md) explains how to build and run the app.
+- [`DEVICE-SUPPORT.md`](DEVICE-SUPPORT.md) records device coverage and release checks.
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) explains how to contribute.
 - [`SECURITY.md`](SECURITY.md) explains how to report a vulnerability.
 - [`TRADEMARKS.md`](TRADEMARKS.md) covers the name and icon.

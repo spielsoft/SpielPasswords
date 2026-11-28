@@ -13,7 +13,7 @@ later release asks for them.
 
 ## Platform
 
-SpielPasswords is a SwiftUI app for macOS 26+ first, then iOS 26+ from the same code. It
+SpielPasswords is a SwiftUI app for macOS 26+ first, then iOS/iPadOS 26.5+ from the same code. It
 is Apple-only, so it uses Apple's own frameworks: CryptoKit and CommonCrypto for
 encryption, the Keychain and LocalAuthentication for Touch ID and Face ID, and file
 coordination for iCloud Drive. Other Spiel apps use a cross-platform toolkit; this one
@@ -57,18 +57,22 @@ bytes each.
 ### One file, chosen by the user
 
 Each database lives in one file with the extension `.splpwd`. The user picks where
-it lives with the standard Open and Save panels, so it can sit in iCloud Drive, a local
-folder, a folder shared by several accounts on one Mac, or any synced folder. The app
-remembers each open file with a security-scoped bookmark and reopens them at launch. This
-needs no iCloud entitlement and works inside the App Store sandbox.
+it lives with the system's Open and Save panels (the document picker on iOS), so it can
+sit in iCloud Drive, a local folder, a folder shared by several accounts on one Mac, or
+any synced folder. The app remembers each open file with a security-scoped bookmark and
+reopens them at launch. One that cannot be reached at launch stays remembered and is tried
+again at the next launch; the message saying so offers Forget, which removes it from the
+list without touching the file. This needs no iCloud entitlement and works inside the App
+Store sandbox.
 
 Several databases can be open at once, one per window, for example a personal and a work
-database. Each window has its own lock state, search, selection, and edit. The app is not
+database. The rest of this section is the Mac; iOS is under Interface → iOS. Each window has its own lock state, search, selection, and edit. The app is not
 document-based: owning the file lifecycle directly keeps locking and merging under its
 control, which `NSDocument` would not. New Database, Open Database, Open Recent, and a
 Finder double-click each open the database in its own window, locked; a database that is
-already open just comes to the front. Closing a window closes its database; an open edit
-is kept as a pending edit, as when locking. The Window menu lists the open databases.
+already open just comes to the front. Closing a window closes its database; only changes
+that could not be written ask first (see Unlock and lock). The Window menu lists the open
+databases.
 File menu commands are New Database, Open Database, Open Recent, Close, and Show Database
 in Finder.
 
@@ -116,26 +120,50 @@ database is created.
 
 ### Unlock and lock
 
-- The first unlock on a device uses the master password. The app then offers Touch ID
-  (macOS) or Face ID (iOS); iOS can also unlock with the device's passcode, as Apple Wallet
-  does. Accepting stores the data key in the Keychain under the
-  database UUID, protected by the current biometric set. Enrolling a new fingerprint or
-  face invalidates the item, so the master password is needed once more.
-- One Touch ID unlock opens every open database that is locked and has Touch ID on, so
-  after launch, Lock, or sleep a single touch unlocks all the windows. A database opened
-  later asks on its own.
+- The first unlock on a device uses the master password. The app then offers device
+  unlock: Touch ID on the Mac; Face ID, Touch ID, or the device passcode on iOS, as Apple
+  Wallet does. Accepting stores the data key in the Keychain under the database UUID. On
+  the Mac the item is protected by the current biometric set, so enrolling a new
+  fingerprint invalidates it and the master password is needed once more. On iOS it is
+  protected by the device's biometrics or passcode, so a device without Face ID or Touch ID
+  unlocks with its passcode. The offer asks about the next unlock, since this one is
+  done: “Use Touch ID to unlock “Work” next time?” (“Face ID” on a device with it,
+  “Unlock “Work” with your passcode next time?” without biometry), with Turn On and Not
+  Now.
+- On the Mac, the Touch ID request appears inside the database's unlock window using
+  Apple's embedded authentication control, rather than a separate system authentication
+  dialog. The window names the database and offers Use Master Password to cancel the
+  fingerprint request and reveal the password field and Unlock button. Those password
+  controls are hidden while Touch ID is active. Ordinary app commands, including Quit, remain usable. Authentication
+  starts only after the embedded control is attached to that window; losing the key window,
+  switching apps, closing, locking or quitting cancels the pending request. The same
+  fingerprint-bound Keychain protection applies; a read that needs another prompt fails
+  instead of opening a modal dialog. iOS keeps its system device-authentication interface.
+- One device unlock opens every open database that is locked and has it on, so after
+  launch, Lock, or sleep a single touch (or passcode) unlocks all the windows. A database
+  opened later asks on its own.
 - The app locks when the Mac sleeps, when the screen locks, and when the app quits. On iOS
-  it locks when the app goes to the background. There is no idle timer. Lock (⌘L), and
-  every automatic lock, locks all open databases at once.
+  it locks when the device locks, when the app is closed, and when the app comes back after
+  more than 5 minutes away; a shorter switch to another app does not lock it, so a password
+  can be pasted elsewhere and the app picked up again. iOS tells a backgrounded app about a
+  device lock only while it is still running, so the app keeps running for a short while
+  after it is left to notice a device lock that follows soon after, and the 5-minute rule
+  covers a lock it did not see. While the
+  iOS app is in the app switcher, its preview shows no records. There is no idle timer.
+  Lock, and every automatic lock, locks all open databases at once.
 - Locking drops the decrypted records and the data key from memory and shows the unlock
   screen. Unlocking again returns to the record that was selected.
-- An edit in progress is not saved into the database when the app locks. It is kept as a
-  pending edit: the draft and whether it is a new record, encrypted with the data key and
-  bound to the database UUID, in a small file in the app's own storage on this Mac.
-  Unlocking reopens it in edit mode exactly as it was, so Done applies every check and
-  Cancel restores the record. The file is deleted once reopened, never syncs, and opens
-  only with this database's key. If it cannot be written, a manual lock is refused; a
-  lock from sleep, screen lock, or quit goes ahead and says the edit was lost.
+- Changes are saved as they are made (see Interface → Detail, edit mode), so a lock, a
+  quit, or closing a window first ends an open edit: the field being typed in is saved, as
+  when it loses focus, and edit mode ends. An account name that is blank or taken goes
+  back to its last saved value, and a new record that never had an acceptable name is not
+  kept. A database always unlocks to its records, never in edit mode, and nothing about an
+  edit is kept across a lock or a quit.
+- Changes that could not be written to the file (see Sync and conflicts) are the only
+  thing that asks: Lock, closing the window, and quitting (logging out and shutting down
+  too) ask whether to Save As… or Discard Changes, and Cancel stops the lock, close, or
+  quit. A lock that cannot ask (sleep, screen lock, device lock, or the app being ended)
+  discards them, and after the next unlock a notice says how many records lost changes.
 
 ### Sync and conflicts
 
@@ -149,7 +177,10 @@ Sync is whatever moves the file, normally iCloud Drive. The app never talks to a
   what is open: through `NSFilePresenter`, when the app comes to the front, and with a
   light check of the file's modification date every few seconds, because changes made by
   another user account on the same Mac are not always announced. A change to the record
-  being edited is noted in the edit pane; Done still saves, by the merge rule.
+  being edited shows in the edit pane at once, except in the field being typed in, and
+  the pane notes it; the edit's undo history is cleared, so Undo and Cancel never reach
+  back past a change made elsewhere. If the record is deleted elsewhere, the edit ends and
+  a notice says so.
 - When the file on disk carries a different header (the master password was changed by
   another device or account), the app adopts it. The data key is unchanged, so the open
   database keeps working, and its next save keeps the new password.
@@ -172,10 +203,28 @@ Sync is whatever moves the file, normally iCloud Drive. The app never talks to a
   - A record modified after the tombstone's `deletedAt` survives, and the tombstone is
     dropped.
   - Two tombstones for one `id`: the later `deletedAt` is kept.
-- Saving happens when an edit is finished (see Interface), so long-lived unsaved state
-  never exists to conflict with.
-- On iOS, a file that iCloud has not downloaded yet gets a coordinated read, which starts
-  the download, and the app shows a waiting state until the read finishes.
+- Each change is saved as soon as it is made (see Interface → Detail, edit mode), so no
+  unsaved state lasts long enough to conflict.
+- On iOS, the file presenter and the poll run only while the app is in front: iOS requires
+  presenters to be removed from a suspended app. They stop when the app goes to the
+  background and start again when it returns, after the 5-minute lock check, and the app then
+  reads the file once, as the Mac does when its app becomes active, so a change made
+  elsewhere while the app was away is merged on return.
+- A file iCloud has not downloaded (a placeholder, on iOS or on a Mac that optimizes
+  storage) is never taken for a missing or deleted file. The app starts the download, the
+  unlock screen says "Downloading from iCloud…" and offers no unlock until the file is here,
+  and a database opened or restored in that state is listed at once and checked when the
+  download ends. Nothing on the main thread waits for a download: a save refused for that
+  reason is a failed write, below.
+- A failed write keeps the change in the open database, and an alert says why (the file
+  was moved or deleted, the disk is full, no permission, not downloaded yet) and offers
+  Save As…. Save As writes the open database, with the same master password, to a new
+  file chosen in the Save panel (the document picker on iOS); that file becomes the open
+  database, and the old file is left as it is, so other devices must open the new one,
+  which the alert says. Declined, a notice in the window says the changes are not saved
+  and offers Save As… again. Every later change tries the file again, and the notice goes
+  once a write succeeds. A write refused with a permission error also turns the database
+  read-only.
 
 ## Interface
 
@@ -250,15 +299,27 @@ the search field.
   grid keeps its columns; each row gains a drag handle on the left and a remove (−)
   button on the right, and Add Login (+) sits below the grid. Dragging a row by its handle
   reorders the logins.
-- Done requires an account name, and refuses to give a new or renamed record a name
-  another record already uses, ignoring case, accents, and surrounding spaces. Several accounts at one site belong in
-  one record as several logins.
-- A new record starts with one empty login. Logins with all three fields empty are dropped on
-  save. Removing a login takes effect in the draft; Cancel restores the record as it was.
-- Done (⌘S or ⌘Return) saves, which updates `modified` and writes the file. Cancel
-  (Escape) discards the changes.
-- New Record (⌘N) creates a record and opens it in edit mode. If it is cancelled before
-  its first save, it is not kept.
+- Changes are saved as they are made, as in Calendar. A text field is saved when it loses
+  focus: Return (in every field but the notes), Tab, a click elsewhere, Done, a lock, or
+  closing the window. Adding, removing, or reordering a login is saved at once. Each save
+  updates `modified` and writes the file. Escape puts back the saved value of the field
+  being typed in. Logins with all three fields empty are not written; they stay on screen
+  until the edit ends.
+- Undo (⌘Z) and Redo (⇧⌘Z) step through the changes saved since Edit, each step saved
+  like any change; while a field is being typed in, they act on its text, as in any text
+  field. The history belongs to the edit: once it ends there is nothing to undo.
+- Done (⌘S or ⌘Return) saves the field being typed in and ends the edit. Cancel (⌘.)
+  puts the record back as it was at Edit, saving it again, and ends the edit; for a new
+  record, Cancel deletes it.
+- An account name is required, and a new or renamed record cannot take a name another
+  record already uses, ignoring case, accents, and surrounding spaces; a record that
+  already shares its name (from copying or syncing) can still be edited. A name that is
+  blank or taken is not saved: the field says why, and every other field is disabled
+  until the name is acceptable or Escape puts back the saved one. Several accounts at one
+  site belong in one record as several logins.
+- New Record (⌘N) opens a record with a blank account name and one empty login in edit
+  mode, the name focused and every other field disabled. It is written when its name is
+  saved; until then nothing is kept, and Cancel or a lock leaves nothing behind.
 - Delete Record (⌘⌫) asks for confirmation, then writes a tombstone.
 - The list allows several records to be selected with Shift-click and ⌘-click. With more
   than one selected, the detail pane shows the record clicked most recently, read-only,
@@ -277,10 +338,10 @@ the search field.
   `created` date.
 - Records whose account names collide (ignoring case, accents, and surrounding spaces)
   are shown with a light pink background in the list, as BibDesk shows duplicates. A
-  paste or drop that creates duplicates says how many. Done still refuses to give a new
-  or renamed record a name another record uses; duplicates only arrive by copying,
-  moving, or syncing.
-- Lock (⌘L) locks right away. An open edit becomes a pending edit (see Unlock and lock).
+  paste or drop that creates duplicates says how many. Editing never gives a new or
+  renamed record a name another record uses; duplicates only arrive by copying, moving,
+  or syncing.
+- Lock (⌘L) locks right away, ending an open edit (see Unlock and lock).
 - Right-clicking a record in the list offers Edit, Delete, Open Website, and Copy Website
   URL. It has no Copy User Name or Copy Password: a record can have several logins, so
   credentials are copied from the detail view.
@@ -291,13 +352,75 @@ the search field.
 
 ### iOS
 
-The same core and views in a `NavigationStack`: the search list, then the record detail.
-At compact width each login becomes a card with the user name, password, and info stacked, captioned
-"Login 1 of 3" when there are several. In edit mode each card has a drag handle and a
-remove button in its caption row, and an Add Login button follows the last card. On
-iPad, at regular width, the app uses the Mac's two-pane layout.
+The same core, and as much of the Mac app's code as fits, in iPhone and iPad layouts that
+follow Apple's own apps.
 
-Copy and paste is the only way to get credentials into other apps.
+**Databases.** The first screen lists the remembered databases, as Notes lists its folders,
+with New Database and Open Database. Open uses the system document picker, so a database
+can live wherever the user keeps it: iCloud Drive, another sync provider, or on the
+device. A database opened from the Files app joins the list. Tapping a database opens it
+locked; unlocking shows its records, and Back returns to the list. A database stays
+unlocked when Back leaves it, until the device locks, and the list shows which databases
+are unlocked. A remembered database that cannot be reached is listed as unavailable.
+Removing a database from the list closes it and forgets it, but never deletes the file. The app supports several windows, one database each; on
+iPad, whether they sit side by side follows the system's multitasking setting (full-screen
+apps, windowed apps, or Stage Manager). A restored database window reconnects to the
+session already reopened for its remembered file; if that database was forgotten or is
+not open, it offers Show Databases instead of opening a file from scene state. One
+data-driven window group serves both forms: an ordinary launch has no database value,
+and Open in New Window supplies one. List windows receive Files URLs; standalone
+windows defer those events to a list window.
+
+**Records.** The databases, the selected database's records, and the selected record are
+one three-column split view, as in Notes: a stack at compact width (databases, records,
+record) and columns at regular width. A window opened for one database shows its records
+and record, as on the Mac. Search is the system search field; as on the Mac, a filter menu
+in the bar picks the field searched. The record count shows with the list, and duplicate
+names are shaded pink.
+
+**Detail.** At compact width, accessibility text sizes, or an iOS detail pane narrower than 640 points,
+each login is a card with the user name, password, and info
+stacked, captioned "Login 1 of 3" when there are several; all three always show, an empty
+one as an empty line with no copy button, and so do the notes. Wider regular-width panes use the Mac's grid at other text sizes. Copy controls have at least 44 × 44 point touch
+targets in both layouts. Values are selectable, and each has a copy button that copies the
+whole value. Copies stay on this device: they are not offered to other devices through
+Universal Clipboard. Copy and paste is the only way to get credentials into other apps.
+
+**Edit.** Edit in the navigation bar turns the record into a form at every width: fields for
+the account name and website URL, a Logins section whose rows are the login cards, and the
+notes. Cancel and Done are in the bar, and the title is the account name, or New Record.
+Cancel is always enabled. Each login shows the system's delete control and reorder handle,
+as in Contacts; Add Login follows the last card. A field is saved when the keyboard moves
+to another field or is dismissed, and Undo is the system's (shake, or three fingers). The
+editing rules are the Mac's.
+
+**Keyboard and accessibility.** An external keyboard offers ⌘N for New Record, ⌘E for
+Edit, ⌘Return for Done, Escape for Cancel, ⌘⇧N for New Database, and ⌘O for Open Database.
+Commands target the active scene and use the same availability guards as visible controls;
+modal flows suppress database commands. Native text copy, paste and undo retain their
+normal behavior. New Database and Change Master Password use Next to advance through
+password fields, Go to submit, and focus the field that fails pair validation. The unlock form scrolls when the
+keyboard or a short window leaves insufficient height; About wraps within the available
+width. Essential actions remain available through visible controls.
+
+**Delete.** A record is deleted from the Delete Record button at the end of the compact
+detail, or from a swipe or the context menu on its row in the list. Each asks first, and
+deleting from the detail returns to the list.
+
+**Elsewhere.** The records column's More menu, beside the filter menu, holds Export…,
+Change Master Password…, Paste Records, the device-unlock switch, and About SpielPasswords.
+Export… and Change Master Password… are off whenever the Mac's menu items are. Export shows
+the Mac's warning and then the system's file exporter, which offers `SpielPasswords
+Export.json`. The file's privacy is the user's choice of where to save it: a file provider
+may not report owner-only permissions, so the app neither checks nor removes the file, and
+the warning says to keep it safe. The result is not announced unless it failed; the
+exporter closing is the confirmation. About is a sheet with a Done button, showing the app
+icon clipped to the system's corner shape. On both platforms, “A SpielSoft product” sits
+above the app icon, followed by the app name and version; the copyright, source link and privacy-policy link
+remain at the bottom, without a separate SpielSoft wordmark. The databases column has a More menu with About
+too, so it can be reached before anything is unlocked. Records copy between databases with
+Copy and Paste Records in a row's menu (Paste Records is also in the More menu), and on iPad
+by dragging between windows; a drop always copies, since there is no key to hold.
 
 ## Export
 
@@ -341,14 +464,14 @@ The product has no import. Import from other password managers is a later featur
    sale.
 
 Items 1 to 3 are the macOS MVP, version 0.1. Version 1.0 is the first release with the iOS
-app. The iOS app waits until the owner needs it and has the SpielSoft Apple Developer
-account, which App Store installs on iOS devices need.
+app.
 
 ## Signing
 
 The app is signed and distributed under the owner's SpielSoft Apple Developer account.
 Until that account exists, development builds use the owner's personal team. The bundle
 ID prefix, team, and file type identifier come from the gitignored `Config/Local.xcconfig`.
-Touch ID needs a Keychain access group, which needs a signing team; builds without one
-hide Touch ID and work with the master password alone. Moving to the SpielSoft team means
-each account turns Touch ID on once more.
+Device unlock needs a Keychain access group, which needs a signing team; builds without one
+hide it and work with the master password alone. iOS builds for a device use the same
+team. Moving to the SpielSoft team means each account and device turns device unlock on
+once more.

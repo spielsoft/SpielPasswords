@@ -1,10 +1,12 @@
-#if os(macOS)
 import Foundation
 
 /// What `stat` says about the database file: cheap to read, and different after any write
 /// from anywhere, including a replacement by another account (new inode, date, or size).
-/// `nil` stands for a file that cannot be seen. The session polls it every few seconds and
-/// reads the file only when it changes (`DatabaseSession.refreshFromDisk()`).
+/// `nil` stands for a file that cannot be seen, which is not the same as a deleted one: a
+/// file iCloud has not downloaded may have no `stat` either (`DatabaseFileAccess.isAwaitingDownload`),
+/// so a missing signature is only a reason to ask, never a verdict. The session polls it
+/// every few seconds and reads the file only when it changes
+/// (`DatabaseSession.refreshFromDisk()`).
 nonisolated struct FileSignature: Equatable, Sendable {
     let seconds: Int
     let nanoseconds: Int
@@ -82,4 +84,3 @@ nonisolated final class DatabaseFilePresenter: NSObject, NSFilePresenter, @unche
         completionHandler(nil)
     }
 }
-#endif

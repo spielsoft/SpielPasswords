@@ -1,6 +1,8 @@
 import SwiftUI
 #if os(macOS)
 import AppKit
+#else
+import UIKit
 #endif
 
 @main struct SpielPasswordsApp: App {
@@ -45,9 +47,29 @@ import AppKit
         .handlesExternalEvents(matching: [])
     }
 #else
+    /// The delegate owns the app state, so it exists before a scene does and the sessions
+    /// outlive every scene.
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+
     var body: some Scene {
-        WindowGroup {
-            ContentView()
+        // A single scene configuration serves both the database list and a standalone
+        // database. The system supplies nil for an ordinary launch and persists a value
+        // passed by Open in New Window, so restoration cannot select the wrong group.
+        WindowGroup(
+            "SpielPasswords", id: DatabaseSceneView.windowGroupID, for: DatabaseSession.ID.self
+        ) { $id in
+            Group {
+                if id == nil {
+                    DatabaseSplitView(appState: delegate.appState)
+                        // Files opens belong to a list window, which owns the picker
+                        // and URL-opening flow, even when a database window is frontmost.
+                        .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
+                } else {
+                    DatabaseSceneView(appState: delegate.appState, id: $id)
+                        .handlesExternalEvents(preferring: [], allowing: [])
+                }
+            }
+            .privacyCover()
         }
     }
 #endif
@@ -85,9 +107,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return false
     }
 
+    /// Changes that could not be written ask first, one database at a time, so the quit waits
+    /// (`.terminateLater`) for the answers. Logging out and shutting down come here too. An
+    /// open edit needs no question: the quit locks the databases, which ends it.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        appState.willTerminate()
-        return .terminateNow
+        appState.endEdits()
+        guard appState.sessions.contains(where: \.hasUnwrittenChanges) else {
+            appState.willTerminate()
+            return .terminateNow
+        }
+        appState.confirmQuit { proceed in
+            if proceed { self.appState.willTerminate() }
+            sender.reply(toApplicationShouldTerminate: proceed)
+        }
+        return .terminateLater
     }
 }
 
@@ -220,12 +253,12 @@ private struct DatabaseCommands: Commands {
             Button("Edit") { session?.beginEditing() }
                 .keyboardShortcut("e", modifiers: .command)
                 .disabled(!allows(\.canBeginEditing))
-            // ⌘Return (Done) and Escape (Cancel) are on the edit pane's buttons, where Escape
-            // can be left to the search field. Cancel Edit here has no shortcut of its own.
+            // ⌘Return (Done) is on the edit pane's button. Undo and Redo are the Edit menu's.
             Button("Done") { session?.finishEditing() }
                 .keyboardShortcut("s", modifiers: .command)
                 .disabled(!allows(\.isEditing))
             Button("Cancel Edit") { session?.cancelEditing() }
+                .keyboardShortcut(".", modifiers: .command)
                 .disabled(!allows(\.isEditing))
             Divider()
             Button("Change Master Password…") { session?.beginChangePassword() }
@@ -242,7 +275,7 @@ private struct DatabaseCommands: Commands {
             Divider()
             // Not the frontmost database only: Lock locks them all (`DESIGN.md` → Unlock and lock).
             Button(appState.sessions.count > 1 ? "Lock All Databases" : "Lock") {
-                appState.lockAll()
+                appState.lockAllAfterAsking()
             }
             .keyboardShortcut("l", modifiers: .command)
             .disabled(!appState.isAnyUnlocked)
@@ -273,5 +306,11 @@ private struct DatabaseCommands: Commands {
                 .disabled(session.map { !$0.isUnlocked || $0.isEditing } ?? true)
         }
     }
+}
+#else
+/// Owns the app state.
+@MainActor
+final class AppDelegate: NSObject, UIApplicationDelegate {
+    let appState = AppState()
 }
 #endif

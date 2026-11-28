@@ -30,6 +30,24 @@ SPIEL_ENTITLEMENTS_NONE = SpielPasswords/SpielPasswords.entitlements
 SPIEL_ENTITLEMENTS_TEAM = SpielPasswords/SpielPasswords-TouchID.entitlements
 SPIEL_ENTITLEMENTS = $(SPIEL_ENTITLEMENTS_$(DEVELOPMENT_TEAM:default=NONE):default=$(SPIEL_ENTITLEMENTS_TEAM))
 
+// The entitlements file iOS builds are signed with: the Keychain access group, which device
+// unlock needs. It is chosen only when DEVELOPMENT_TEAM is set; with no team iOS builds carry
+// no entitlements, so a simulator build works from a fresh clone. The first lookup turns the
+// team into a flag (0 with no team, 1 with one, since a team ID has no SPIEL_IOS_TEAM_ name);
+// the second maps the flag to a file, or to nothing.
+SPIEL_IOS_TEAM_NONE = 0
+SPIEL_IOS_HAS_TEAM = $(SPIEL_IOS_TEAM_$(DEVELOPMENT_TEAM:default=NONE):default=1)
+SPIEL_IOS_ENTITLEMENTS_0 =
+SPIEL_IOS_ENTITLEMENTS_1 = SpielPasswords/SpielPasswords-iOS.entitlements
+SPIEL_IOS_ENTITLEMENTS = $(SPIEL_IOS_ENTITLEMENTS_$(SPIEL_IOS_HAS_TEAM))
+
+// iOS-only Info.plist keys live in Config/Info.plist between #ifdef SPIEL_IOS lines. The file
+// is preprocessed, with SPIEL_IOS defined for the iOS SDKs only, so the Mac's Info.plist does
+// not change. (A generated INFOPLIST_KEY_ setting would put an empty key in the Mac's plist.)
+INFOPLIST_PREPROCESS = YES
+INFOPLIST_PREPROCESSOR_DEFINITIONS[sdk=iphoneos*] = SPIEL_IOS=1
+INFOPLIST_PREPROCESSOR_DEFINITIONS[sdk=iphonesimulator*] = SPIEL_IOS=1
+
 // Release readiness. Versions (MARKETING_VERSION, CURRENT_PROJECT_VERSION) are set on the
 // target in the project file. Hardened runtime is required for notarized distribution.
 INFOPLIST_KEY_LSApplicationCategoryType = public.app-category.productivity

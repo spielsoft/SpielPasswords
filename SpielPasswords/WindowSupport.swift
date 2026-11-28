@@ -1,5 +1,6 @@
 #if os(macOS)
 import AppKit
+import SpielPasswordsCore
 import SwiftUI
 
 /// A view that reports the `NSWindow` it is in. SwiftUI offers no hook for the two things
@@ -70,6 +71,7 @@ struct CloseGuard: NSViewRepresentable {
             guard let window else { return }
             if self.window !== window {
                 self.window = window
+                session.window = window
                 let session = session
                 closeObserver = NotificationCenter.default.addObserver(
                     forName: NSWindow.willCloseNotification, object: window, queue: .main
@@ -92,6 +94,20 @@ struct CloseGuard: NSViewRepresentable {
         }
 
         func windowShouldClose(_ sender: NSWindow) -> Bool {
+            session.endEdit()
+            if session.hasUnwrittenChanges {
+                // The question is a sheet on the window, answered later: this close is
+                // refused, and the window is closed again once it is answered.
+                session.resolveUnwrittenChanges { [weak self, weak sender] proceed in
+                    guard proceed, let self, let sender, self.mayClose(sender) else { return }
+                    sender.close()
+                }
+                return false
+            }
+            return mayClose(sender)
+        }
+
+        private func mayClose(_ sender: NSWindow) -> Bool {
             guard session.canClose() else { return false }
             if let other = swiftUIDelegate as? NSWindowDelegate,
                 let answer = other.windowShouldClose?(sender)
@@ -108,6 +124,61 @@ struct CloseGuard: NSViewRepresentable {
         override nonisolated func forwardingTarget(for selector: Selector!) -> Any? {
             if swiftUIDelegate?.responds(to: selector) == true { return swiftUIDelegate }
             return super.forwardingTarget(for: selector)
+        }
+    }
+}
+
+extension DatabaseSession {
+    /// Asks what to do with changes that could not be written to the file before a quit, a
+    /// window close, or a lock the owner chose: a sheet on the session's window says so and
+    /// gives the last reason, with Save As…, Discard Changes, and Cancel. Save As… runs the
+    /// Save panel and goes on only if it saved. Discard Changes drops the changes and goes
+    /// on. Cancel stops. `completion(true)` means the quit, close, or lock may go on: there
+    /// were no such changes, or they were saved elsewhere or discarded. Called with none, it
+    /// completes at once.
+    func resolveUnwrittenChanges(completion: @escaping (Bool) -> Void) {
+        guard hasUnwrittenChanges else {
+            completion(true)
+            return
+        }
+        guard unwrittenChangesPrompt == nil else {
+            completion(false)
+            return
+        }
+        let alert = NSAlert()
+        alert.messageText = "Changes to “\(databaseURL.unlockName)” could not be saved."
+        alert.informativeText = lastWriteFailure ?? ""
+        alert.addButton(withTitle: "Save As…")
+        alert.addButton(withTitle: "Discard Changes")
+        alert.addButton(withTitle: "Cancel")
+        unwrittenChangesPrompt = alert
+
+        let answer: (NSApplication.ModalResponse) -> Void = { [weak self] response in
+            guard let self else {
+                completion(false)
+                return
+            }
+            self.unwrittenChangesPrompt = nil
+            switch response {
+            case .alertFirstButtonReturn:
+                completion(self.saveAs())
+            case .alertSecondButtonReturn:
+                self.discardUnwrittenChanges()
+                completion(true)
+            default:
+                // Also a lock that came meanwhile, which took the question away
+                // (`lock(reason:)`): the quit or close does not go on without an answer.
+                completion(false)
+            }
+        }
+
+        if let window {
+            if window.isMiniaturized { window.deminiaturize(nil) }
+            NSApp.activate()
+            window.makeKeyAndOrderFront(nil)
+            alert.beginSheetModal(for: window, completionHandler: answer)
+        } else {
+            answer(alert.runModal())
         }
     }
 }

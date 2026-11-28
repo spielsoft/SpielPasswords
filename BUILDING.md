@@ -77,7 +77,24 @@ Developer team, and neither is needed to build and use the Mac app:
   `Config/Local.example.xcconfig`). A build without a team hides Touch ID.
 - Distribution, meaning notarization or the App Store.
 
-The iOS app is not built yet.
+## iOS
+
+The iPhone and iPad app requires iOS/iPadOS 26.5 or later. Use the iOS 26.5
+Simulator runtime for minimum-version checks.
+
+The iOS app builds and runs on the iOS Simulator without a team: choose an iPhone or iPad simulator in Xcode and press ⌘R, or add
+`-destination 'generic/platform=iOS Simulator'` to the `xcodebuild` command above.
+
+To run on an iPhone or iPad, set `DEVELOPMENT_TEAM` in `Config/Local.xcconfig`, choose the
+device in Xcode, and press ⌘R. On the device, once:
+
+- Turn on Developer Mode in Settings › Privacy & Security.
+- After the first install, trust the developer in Settings › General › VPN & Device
+  Management.
+
+A development install from a free personal team expires after 7 days; one from a paid Apple
+Developer Program team lasts up to a year. As on the Mac, device unlock (Face ID, Touch ID,
+or the passcode) needs a team; without one the app unlocks with the master password alone.
 
 ## Keep data out of git
 

@@ -1,4 +1,3 @@
-#if os(macOS)
 import CoreTransferable
 import Foundation
 import SpielPasswordsCore
@@ -21,11 +20,11 @@ extension UTType {
 /// in and their ids, and nothing else. The target resolves the ids through `AppState`, so no
 /// account name, user name, password, or note is ever put on a pasteboard.
 struct RecordTransfer: Codable, Equatable, Transferable {
-    let sourceID: DatabaseSession.ID
+    /// The source window's session (`DatabaseSession.id`).
+    let sourceID: UUID
     let recordIDs: [Record.ID]
 
     static var transferRepresentation: some TransferRepresentation {
         CodableRepresentation(contentType: .spielRecords)
     }
 }
-#endif

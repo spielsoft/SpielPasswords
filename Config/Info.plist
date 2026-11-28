@@ -23,6 +23,10 @@
 			</array>
 		</dict>
 	</array>
+#ifdef SPIEL_IOS
+	<key>NSFaceIDUsageDescription</key>
+	<string>SpielPasswords uses Face ID to unlock your databases.</string>
+#endif
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
 	<key>UTExportedTypeDeclarations</key>

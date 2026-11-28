@@ -137,3 +137,22 @@ extension Database {
         return .alreadyUsed(other.accountName)
     }
 }
+
+extension Database {
+    /// The ids of the records that differ from `older`: records added or changed, records
+    /// that are gone, and records deleted since (tombstones `older` did not have). The
+    /// interface uses it to remember which records have changes that could not be written.
+    public func idsOfChanges(since older: Database) -> Set<UUID> {
+        let olderByID = Dictionary(
+            older.records.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var ids = Set<UUID>()
+        for record in records where olderByID[record.id] != record { ids.insert(record.id) }
+        let currentIDs = Set(records.map(\.id))
+        for record in older.records where !currentIDs.contains(record.id) { ids.insert(record.id) }
+        let olderTombstones = Set(older.tombstones)
+        for tombstone in tombstones where !olderTombstones.contains(tombstone) {
+            ids.insert(tombstone.id)
+        }
+        return ids
+    }
+}
