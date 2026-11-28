@@ -92,8 +92,6 @@ database file is protected. A forgotten master password cannot be recovered.
 ## Documents
 
 - [`DESIGN.md`](DESIGN.md) records the product and technical decisions.
-- [`AGENTS.md`](AGENTS.md) describes how work is carried out.
-- [`SLICES.md`](SLICES.md) lists the open work and how a slice runs.
 - [`BUILDING.md`](BUILDING.md) explains how to build and run the app.
 - [`DEVICE-SUPPORT.md`](DEVICE-SUPPORT.md) records device coverage and release checks.
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) explains how to contribute.

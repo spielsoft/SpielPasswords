@@ -1,8 +1,8 @@
 # Contributing
 
 Thank you for improving SpielPasswords. Contributions should preserve the
-decisions in `DESIGN.md` and follow the process in `AGENTS.md`. `SLICES.md`
-lists the open work and how it is split into bounded steps.
+decisions in `DESIGN.md` and the contribution rules below. Open an issue to
+coordinate a proposed change.
 
 ## Workflow
 

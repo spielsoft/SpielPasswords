@@ -6,7 +6,7 @@ import AppKit
 
 /// The About window: the app's icon, name and version, and the SpielSoft branding. It
 /// replaces the standard About panel. There is no licence text here: the owner's own builds
-/// are not bound by the Apache licence (`SLICES.md` → R1). A fork that distributes builds
+/// are not bound by the Apache licence (see `LICENSE` and `TRADEMARKS.md`). A fork that distributes builds
 /// removes the SpielSoft branding (see `TRADEMARKS.md`).
 struct AboutView: View {
     static let windowID = "about"

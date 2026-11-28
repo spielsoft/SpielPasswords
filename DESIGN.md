@@ -1,7 +1,7 @@
 # SpielPasswords Design
 
 This is the decision document: what SpielPasswords is, how it stores data, and how the
-interface behaves. `AGENTS.md` is the process document and does not repeat these decisions.
+interface behaves. Contribution rules are in `CONTRIBUTING.md`.
 
 ## Purpose
 
@@ -228,7 +228,7 @@ Sync is whatever moves the file, normally iCloud Drive. The app never talks to a
 
 ## Interface
 
-Interactive prototypes of these screens are kept outside the repository (see `AGENTS.md`).
+Interactive prototypes illustrate these screens; this document defines their behavior.
 This section is the decision; where a prototype differs, this section wins.
 
 ### macOS window
