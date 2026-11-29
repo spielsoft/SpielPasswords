@@ -104,3 +104,9 @@ database file is protected. A forgotten master password cannot be recovered.
 SpielPasswords is licensed under the Apache License 2.0; see
 [`LICENSE`](LICENSE). The name and icon are not licensed by it; see
 [`TRADEMARKS.md`](TRADEMARKS.md).
+
+## Report an issue
+
+Report bugs and request features in [SpielPasswords GitHub Issues](https://github.com/spielsoft/SpielPasswords/issues). For a bug, include the app and OS versions, steps to reproduce, and what you expected and observed. Use fictional examples. Keep passwords, private files and identifying screenshots out of reports.
+
+[Privacy policy](PRIVACY.md)
