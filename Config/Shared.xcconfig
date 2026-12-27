@@ -54,4 +54,7 @@ INFOPLIST_KEY_LSApplicationCategoryType = public.app-category.productivity
 INFOPLIST_KEY_NSHumanReadableCopyright = © 2026 Ian Spielman (SpielSoft)
 ENABLE_HARDENED_RUNTIME[sdk=macosx*] = YES
 
+// The Mac app is for Apple silicon only. It has never been tested on an Intel Mac.
+ARCHS[sdk=macosx*] = arm64
+
 #include? "Local.xcconfig"

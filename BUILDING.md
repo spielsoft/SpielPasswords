@@ -5,7 +5,7 @@ application bundles.
 
 ## Prerequisites
 
-- macOS 26 or later.
+- A Mac with Apple silicon and macOS 26 or later.
 - Xcode 27 or later, which includes a Swift 6.2 or later toolchain.
 - Git.
 

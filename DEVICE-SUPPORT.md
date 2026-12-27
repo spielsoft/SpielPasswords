@@ -10,8 +10,8 @@ acceptance. `DESIGN.md` remains the authority for product behavior.
 The minimums are macOS 26 and iOS/iPadOS 26.5 (approved by Ian on 2026-11-07). Support the native Mac app
 and the iPhone/iPad universal app on devices that run those systems. Do not widen
 scope to watchOS, tvOS, visionOS, Catalyst, or a separate Android/web app for this
-release. Apple-silicon Macs use the native Mac build. Both arm64 and x86_64 Release builds pass. Intel support still needs a real
-compatible Mac check before it is claimed; compilation alone is insufficient.
+release. The Mac app is for Apple silicon only (decided by Ian on 2026-12-26), because it has
+never been tested on an Intel Mac. Adding Intel later needs a check on a real Intel Mac first.
 
 The project already targets iPhone and iPad (`TARGETED_DEVICE_FAMILY = 1,2`), supports
 phone portrait/landscape and all iPad orientations, and declares multiple scenes.
@@ -63,8 +63,8 @@ simulators, so tests do not fight over focus or device state.
 - Available coverage includes iPhone 13 mini, standard and Max phones, iPad mini,
   11-inch tablets, and 13-inch tablets. This is enough to start the representative
   layout/accessibility matrix without further simulator downloads.
-- iOS 26.5 is the deployment and minimum-version testing floor. Intel Mac and
-  real-device checks remain separate from this simulator inventory.
+- iOS 26.5 is the deployment and minimum-version testing floor. Real-device
+  checks remain separate from this simulator inventory.
 - Existing B5/B6 slice checkboxes remain open although their implementation commits
   are present. Close them only after the stated acceptance checks pass.
 
@@ -166,7 +166,7 @@ every model name. Every unrecorded result below is pending.
 
 | Class | Configurations | Required evidence |
 |---|---|---|
-| Mac | 720 × 420 minimum window, normal laptop window, large desktop; light/dark | Browse/edit, scrolling, keyboard shortcuts, two databases, lock and reopen; arm64 Release plus x86_64 if offered |
+| Mac | 720 × 420 minimum window, normal laptop window, large desktop; light/dark | Browse/edit, scrolling, keyboard shortcuts, two databases, lock and reopen; arm64 Release |
 | Small phone | SE 3rd generation / 375-point width; portrait and landscape | Keyboard-visible forms and unlock; all commands reachable, no clipping |
 | Normal/large phone | Current standard and Max; oldest supported and latest available OS | Browse/search/detail/edit, rotation, safe areas and keyboard dismissal |
 | Wide/folding phone | Duo outer, inner, partially folded, side-by-side; rotate and fold while editing | No lost record/selection/focus; controls avoid system bars/fold; same operations available throughout |

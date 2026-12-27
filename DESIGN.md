@@ -13,8 +13,8 @@ later release asks for them.
 
 ## Platform
 
-SpielPasswords is a SwiftUI app for macOS 26+ first, then iOS/iPadOS 26.5+ from the same code. It
-is Apple-only, so it uses Apple's own frameworks: CryptoKit and CommonCrypto for
+SpielPasswords is a SwiftUI app for macOS 26+ on Apple silicon first, then iOS/iPadOS 26.5+ from
+the same code. It is Apple-only, so it uses Apple's own frameworks: CryptoKit and CommonCrypto for
 encryption, the Keychain and LocalAuthentication for Touch ID and Face ID, and file
 coordination for iCloud Drive. Other Spiel apps use a cross-platform toolkit; this one
 does not, because its storage and unlock behavior depend on Apple services.

@@ -7,7 +7,7 @@ choose. SpielSoft has no password server and requires no SpielSoft account.
 
 ## Platforms and release status
 
-- macOS 26 or later, using the native Mac app.
+- macOS 26 or later on a Mac with Apple silicon, using the native Mac app.
 - iOS and iPadOS 26.5 or later, using the universal iPhone/iPad app.
 
 The Mac, iPhone and iPad apps are implemented from shared code. App Store release
