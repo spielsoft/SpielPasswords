@@ -55,7 +55,7 @@ struct AboutView: View {
                 .foregroundStyle(.secondaryText)
                 .textSelection(.enabled)
 
-            Text("© 2026 SpielSoft")
+            Text("© 2026 Ian Spielman (SpielSoft)")
                 .font(.footnote)
                 .foregroundStyle(.secondaryText)
                 .padding(.top, 16)

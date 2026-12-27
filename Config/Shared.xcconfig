@@ -51,7 +51,7 @@ INFOPLIST_PREPROCESSOR_DEFINITIONS[sdk=iphonesimulator*] = SPIEL_IOS=1
 // Release readiness. Versions (MARKETING_VERSION, CURRENT_PROJECT_VERSION) are set on the
 // target in the project file. Hardened runtime is required for notarized distribution.
 INFOPLIST_KEY_LSApplicationCategoryType = public.app-category.productivity
-INFOPLIST_KEY_NSHumanReadableCopyright = © 2026 SpielSoft
+INFOPLIST_KEY_NSHumanReadableCopyright = © 2026 Ian Spielman (SpielSoft)
 ENABLE_HARDENED_RUNTIME[sdk=macosx*] = YES
 
 #include? "Local.xcconfig"
