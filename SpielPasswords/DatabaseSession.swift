@@ -7,6 +7,7 @@ import UniformTypeIdentifiers
 
 #if os(iOS)
 import CoreTransferable
+import UIKit
 #endif
 
 #if os(macOS)
@@ -51,6 +52,17 @@ final class DatabaseSession: Identifiable {
     /// True while the master password is being checked (key derivation takes about half
     /// a second).
     private(set) var isUnlocking = false
+    #if os(iOS)
+    /// True while this locked database's own Face ID, Touch ID, or passcode request runs, from
+    /// before the system's prompt appears until the unlock succeeds or ends. The unlock screen
+    /// then shows only its backdrop, and the privacy cover, which has nothing to hide there,
+    /// stays off (`PrivacyCover`).
+    var isRequestingDeviceUnlock: Bool {
+        guard case .locked = state else { return false }
+        return deviceUnlockRequested
+    }
+    private var deviceUnlockRequested = false
+    #endif
     /// What went wrong with the last unlock attempt, shown under the password field.
     private(set) var unlockProblem: UnlockProblem?
     /// Why the database is locked, shown on the unlock screen. Nil after a manual lock.
@@ -84,7 +96,7 @@ final class DatabaseSession: Identifiable {
     /// copy of the vault as it was when the work began.
     private(set) var isChangingPassword = false
     /// What went wrong with the last attempt, shown inside the Change Master Password sheet.
-    private(set) var passwordChangeProblem: String?
+    private(set) var passwordChangeProblem: PasswordChangeProblem?
     var alert: AppAlert?
 
     // MARK: Browsing and editing state
@@ -173,6 +185,13 @@ final class DatabaseSession: Identifiable {
     struct UnlockProblem {
         let message: String
         var offersOpenDatabase = false
+    }
+
+    /// A failed master password change. `isCurrentPassword` is set when the current password
+    /// was missing or wrong, so the sheet can show the error at that field and return to it.
+    struct PasswordChangeProblem {
+        let message: String
+        var isCurrentPassword = false
     }
 
     /// Why `lock()` ran; the unlock screen words it for the user. `sleep` and `screenLocked`
@@ -653,7 +672,8 @@ final class DatabaseSession: Identifiable {
         revealSelectionRequest += 1
     }
 
-    /// Typing a new password clears the last error.
+    /// Typing a new password clears the last error. So does coming back to the unlock screen
+    /// on iOS, where it is left without a lock.
     func clearUnlockProblem() {
         unlockProblem = nil
     }
@@ -894,6 +914,10 @@ final class DatabaseSession: Identifiable {
         #if os(macOS)
         let request = MacEmbeddedTouchIDRequest()
         embeddedTouchIDRequest = request
+        #else
+        deviceUnlockRequested = true
+        // One the user asked for counts too, or cancelling it would bring up the automatic one.
+        touchIDPromptedEpoch = lockEpoch
         #endif
         Task {
             defer {
@@ -902,6 +926,8 @@ final class DatabaseSession: Identifiable {
                     #if os(macOS)
                     embeddedTouchIDRequest = nil
                     request.cancel()
+                    #else
+                    deviceUnlockRequested = false
                     #endif
                     isUnlocking = false
                 }
@@ -918,6 +944,11 @@ final class DatabaseSession: Identifiable {
             } catch {
                 outcome = .failure(error)
             }
+            #if os(iOS)
+            // The answer comes while the system's prompt is still leaving. Until the app is
+            // back in front, records would only be covered (`PrivacyCover`).
+            await Self.waitWhileInactive()
+            #endif
             guard isOpen, touchIDAttemptID == attemptID, lockEpoch == epoch,
                 case .locked(let current) = state, current == url
             else {
@@ -939,6 +970,23 @@ final class DatabaseSession: Identifiable {
             }
         }
     }
+
+    #if os(iOS)
+    /// Returns once the app is active or in the background. It must not wait in the background:
+    /// the caller may hold an open vault, which `lock()` can only drop once the session has it.
+    private static func waitWhileInactive() async {
+        guard UIApplication.shared.applicationState == .inactive else { return }
+        let center = NotificationCenter.default
+        let (changes, change) = AsyncStream.makeStream(of: Void.self)
+        let observers = [
+            UIApplication.didBecomeActiveNotification, UIApplication.didEnterBackgroundNotification,
+        ].map { name in
+            center.addObserver(forName: name, object: nil, queue: nil) { _ in change.yield() }
+        }
+        defer { observers.forEach(center.removeObserver) }
+        for await _ in changes { return }
+    }
+    #endif
 
     /// Whether `AppState` may offer this database a Touch ID unlock that another database
     /// just did: it is locked, nothing is unlocking it, and an item is stored for it.
@@ -1031,8 +1079,14 @@ final class DatabaseSession: Identifiable {
     private nonisolated static func unlockFile(
         at url: URL, databaseID: UUID, authentication prepared: TouchIDAuthentication? = nil
     ) async throws -> TouchIDUnlocked {
-        let authentication = try await TouchIDKeyStore.authenticate(
-            reason: "unlock “\(url.lastPathComponent)”", using: prepared)
+        // The Mac's prompt completes a sentence with the reason ("SpielPasswords is trying to
+        // …"); iOS shows it as a line of its own.
+        #if os(macOS)
+        let reason = "unlock “\(url.lastPathComponent)”"
+        #else
+        let reason = "Unlock “\(url.unlockName)”"
+        #endif
+        let authentication = try await TouchIDKeyStore.authenticate(reason: reason, using: prepared)
         do {
             // Authentication already happened. The small Keychain lookup stays with its
             // context's actor and cannot prompt; file reads and decryption remain here.
@@ -1788,7 +1842,8 @@ final class DatabaseSession: Identifiable {
     func changePassword(current: String, new: String) {
         guard case .unlocked(let url, _) = state, !isChangingPassword else { return }
         guard !current.isEmpty else {
-            passwordChangeProblem = "Enter your current master password."
+            passwordChangeProblem = PasswordChangeProblem(
+                message: "Enter your current master password.", isCurrentPassword: true)
             return
         }
         passwordChangeProblem = nil
@@ -1817,7 +1872,7 @@ final class DatabaseSession: Identifiable {
                 base = try DatabaseFileAccess.absorbFromDisk(
                     live, knownDigest: fileDigest, at: url)
             } catch {
-                passwordChangeProblem = Self.describe(error)
+                passwordChangeProblem = PasswordChangeProblem(message: Self.describe(error))
                 return
             }
             let changed: (vault: Vault, data: Data)
@@ -1830,7 +1885,9 @@ final class DatabaseSession: Identifiable {
                     return
                 }
                 passwordChangeProblem = (error as? DatabaseFileError) == .wrongPassword
-                    ? "The current password is wrong." : Self.describe(error)
+                    ? PasswordChangeProblem(
+                        message: "The current password is wrong.", isCurrentPassword: true)
+                    : PasswordChangeProblem(message: Self.describe(error))
                 return
             }
             guard lockEpoch == epoch, case .unlocked(let liveURL, let now) = state,

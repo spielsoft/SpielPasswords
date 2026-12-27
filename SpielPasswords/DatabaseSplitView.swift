@@ -250,7 +250,7 @@ private struct DatabaseContentColumn: View {
         Group {
             switch session.state {
             case .locked(let url):
-                LockedView(session: session, url: url)
+                LockedView(session: session, url: url, showsName: false)  // the title has it
                     .id(session.lockEpoch)  // a fresh, empty password field after every lock
             case .unlocked(_, let vault):
                 RecordListColumn(session: session, vault: vault, isSearchFocused: isSearchFocused)

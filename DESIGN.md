@@ -139,6 +139,11 @@ database is created.
   switching apps, closing, locking or quitting cancels the pending request. The same
   fingerprint-bound Keychain protection applies; a read that needs another prompt fails
   instead of opening a modal dialog. iOS keeps its system device-authentication interface.
+- On iOS the unlock screen asks for device unlock by itself, at most once per lock: when a
+  database is first opened after launch, and on coming back after a lock. The master
+  password form is not drawn first; it shows only if the request is cancelled or fails.
+  Behind the system's prompt there is only the database's name, not the app-switcher cover.
+  Records appear once the prompt has gone.
 - One device unlock opens every open database that is locked and has it on, so after
   launch, Lock, or sleep a single touch (or passcode) unlocks all the windows. A database
   opened later asks on its own.
@@ -399,8 +404,14 @@ Edit, ⌘Return for Done, Escape for Cancel, ⌘⇧N for New Database, and ⌘O 
 Commands target the active scene and use the same availability guards as visible controls;
 modal flows suppress database commands. Native text copy, paste and undo retain their
 normal behavior. New Database and Change Master Password use Next to advance through
-password fields, Go to submit, and focus the field that fails pair validation. The unlock form scrolls when the
-keyboard or a short window leaves insufficient height; About wraps within the available
+password fields, Go to submit, and focus the field that fails validation. A wrong current
+password is reported under its own field, which takes the focus back. An error goes away as
+soon as a password is edited. On the unlock screen the keyboard waits for a tap on the
+password field, a tap outside the field puts it away, and it stays for another try after a
+wrong password. The unlock form sits under the database's title, so it does not move with
+the keyboard and on an iPhone Unlock with Face ID or Passcode stays above it; an iPad window
+of one database has no title and centers the form under its name. The form scrolls when the
+keyboard or a short window leaves insufficient height. About wraps within the available
 width. Essential actions remain available through visible controls.
 
 **Delete.** A record is deleted from the Delete Record button at the end of the compact

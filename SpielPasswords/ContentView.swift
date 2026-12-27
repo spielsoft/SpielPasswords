@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 /// The name a database goes by in titles and lists: what Finder shows on the Mac, with or
 /// without the extension as Finder is set; the file name without its extension on iOS.
 extension URL {
-    var databaseTitle: String {
+    nonisolated var databaseTitle: String {
         #if os(macOS)
         FileManager.default.displayName(atPath: path)
         #else
@@ -15,7 +15,7 @@ extension URL {
 
     /// The name the unlock screen and the device-unlock offer show: the file name on the
     /// Mac, where the title bar shows it too; the title, without the extension, on iOS.
-    var unlockName: String {
+    nonisolated var unlockName: String {
         #if os(macOS)
         lastPathComponent
         #else
@@ -661,6 +661,8 @@ private final class WindowHolder {
 struct LockedView: View {
     let session: DatabaseSession
     let url: URL
+    /// False where the navigation title already names the database.
+    var showsName = true
 
     @State private var password = ""
     @FocusState private var isFocused: Bool
@@ -671,18 +673,40 @@ struct LockedView: View {
     @State private var host = WindowHolder()
     #else
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(PrivacyCoverExemption.self) private var coverExemption: PrivacyCoverExemption?
+    /// Tells this screen from the one that replaces it after a lock.
+    @State private var screenID = UUID()
     #endif
 
     var body: some View {
         Group {
             #if os(iOS)
-            // Keep every control reachable above the keyboard and in short windows.
-            ScrollView {
-                unlockForm
-                    .frame(maxWidth: .infinity)
+            if session.isRequestingDeviceUnlock {
+                // Behind the system's prompt there is nothing to type in or press, only the
+                // database's name.
+                if showsName {
+                    VStack(spacing: 14) {
+                        lockSymbol.accessibilityHidden(true)
+                        nameLabel
+                    }
+                    .padding(24)
+                } else {
+                    Color.clear
+                }
+            } else {
+                // Keep every control reachable above the keyboard and in short windows.
+                ScrollView {
+                    unlockForm
+                        .frame(maxWidth: .infinity)
+                }
+                // Under the title where there is one, so the form stays put when the keyboard
+                // comes and goes and is all above it on a small iPhone.
+                .defaultScrollAnchor(showsName ? .center : .top, for: .alignment)
+                .scrollDismissesKeyboard(.interactively)
+                // A tap outside the field puts the keyboard away.
+                .contentShape(.rect)
+                .onTapGesture { isFocused = false }
             }
-            .defaultScrollAnchor(.center, for: .alignment)
-            .scrollDismissesKeyboard(.interactively)
             #else
             unlockForm
             #endif
@@ -691,12 +715,22 @@ struct LockedView: View {
         // The password field starts with focus. Setting it in onAppear alone is often lost
         // on macOS because the window is not key yet, so ask again once the view is up and
         // whenever the app comes back to the front (say, after waking from sleep).
-        // iOS focuses it in `arrive()`, which leaves the field alone while the device
-        // unlock prompt is up.
+        // On iOS the keyboard waits for a tap on the field, so that it does not cover the
+        // other way to unlock.
         #if os(macOS)
         .defaultFocus($isFocused, true)
         .background(WindowReader { [host] in host.window = $0 })
         #endif
+        #if os(iOS)
+        // Before the first frame, so a prompt that comes by itself is not preceded by the
+        // password field.
+        .onAppear {
+            coverExemption?.begin(session, screen: screenID)
+            session.clearUnlockProblem()
+            arrive()
+        }
+        .onDisappear { coverExemption?.end(screen: screenID) }
+        #else
         .task {
             // Starts the download of a file iCloud has not downloaded, and reads the header
             // of one whose identity is not known yet; the screen shows the wait.
@@ -704,20 +738,21 @@ struct LockedView: View {
             // A cancelled task means the view has gone away: it must not take focus or
             // prompt for Touch ID.
             do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
-            #if os(macOS)
             isFocused = true
             session.refreshTouchIDUnlockAvailability()
             // On appear, only a window that has not been locked yet prompts by itself. After
             // a lock the view appears at once (⌘L, or the Mac going to sleep), and prompting
             // then would undo the lock; the next time the window comes to the front it does.
             if session.lockEpoch == 0 { promptTouchIDIfFront() }
-            #else
-            arrive()
-            #endif
         }
+        #endif
         #if os(iOS)
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { arrive() }
+        }
+        // A lock may have come during a prompt or a password check, which used up the arrival.
+        .onChange(of: session.isUnlocking) { _, isUnlocking in
+            if !isUnlocking { arrive() }
         }
         // The identity arrives (or the download ends) after the screen did; the device
         // unlock it makes possible is offered then.
@@ -747,10 +782,10 @@ struct LockedView: View {
             session.cancelTouchIDUnlock()
         }
         .onDisappear { session.cancelTouchIDUnlock() }
-        #endif
         .onChange(of: session.isUnlocking) { _, isUnlocking in
             if !isUnlocking { isFocused = true }
         }
+        #endif
     }
 
     private var unlockForm: some View {
@@ -766,13 +801,10 @@ struct LockedView: View {
             }
             #else
             lockSymbol
+                .accessibilityLabel("Locked")
+                .accessibilityHidden(showsName)  // the name says it
             #endif
-            Text(url.unlockName)
-                .font(.title3.weight(.semibold))
-                .lineLimit(2)
-                .truncationMode(.middle)
-                .accessibilityLabel("\(url.unlockName), locked")
-                .accessibilityAddTraits(.isHeader)
+            if showsName { nameLabel }
             if let notice = session.lockNotice {
                 Text(notice)
                     .foregroundStyle(.secondaryText)
@@ -814,7 +846,21 @@ struct LockedView: View {
         }
         .multilineTextAlignment(.center)
         .frame(maxWidth: 340)
-        .padding(24)
+        .padding(.horizontal, 24)
+        #if os(iOS)
+        .padding(.vertical, 8)
+        #else
+        .padding(.vertical, 24)
+        #endif
+    }
+
+    private var nameLabel: some View {
+        Text(url.unlockName)
+            .font(.title3.weight(.semibold))
+            .lineLimit(2)
+            .truncationMode(.middle)
+            .accessibilityLabel("\(url.unlockName), locked")
+            .accessibilityAddTraits(.isHeader)
     }
 
     @ViewBuilder
@@ -830,9 +876,15 @@ struct LockedView: View {
             .focused($isFocused)
             #if os(macOS)
             .onAppear { isFocused = true }
-            #endif
+            // Not on iOS, where disabling the field drops the keyboard during every check.
             .disabled(session.isUnlocking)
-            .onSubmit(submit)
+            #endif
+            .onSubmit {
+                #if os(iOS)
+                isFocused = true  // Go keeps the keyboard, ready for another try.
+                #endif
+                submit()
+            }
             .onChange(of: password) { session.clearUnlockProblem() }
         if let problem = session.unlockProblem {
             Text(problem.message)
@@ -862,7 +914,9 @@ struct LockedView: View {
             .foregroundStyle(.secondary)
             .frame(width: 64, height: 64)
             .background(.quaternary, in: .circle)
+            #if os(macOS)
             .accessibilityHidden(true)
+            #endif
     }
 
     private var touchIDUnlockButton: some View {
@@ -887,17 +941,15 @@ struct LockedView: View {
     #if os(iOS)
     /// The unlock screen is showing in an active scene (it appeared in one, or the scene
     /// became active): refreshes whether device unlock is on, and with nothing typed prompts
-    /// for it by itself, at most once per lock (which the session keeps). Otherwise, and when
-    /// the prompt ends (`isUnlocking` below), the password field takes the keyboard, so the
-    /// keyboard never rises under the system's prompt. Every iOS lock happens while the
-    /// scene is not active, so a screen that appears locked never prompts at once and
-    /// cannot undo the lock.
+    /// for it by itself, at most once per lock (which the session keeps). Otherwise the
+    /// password form shows, and its field takes the keyboard only when it is tapped. Every
+    /// iOS lock happens while the scene is not active, so a screen that appears locked never
+    /// prompts at once and cannot undo the lock.
     private func arrive() {
         guard scenePhase == .active, !session.isUnlocking else { return }
         session.prepareFile(refusingOtherFiles: false)
         session.refreshTouchIDUnlockAvailability()
-        if password.isEmpty, session.promptTouchIDAutomatically() { return }
-        isFocused = true
+        if password.isEmpty { session.promptTouchIDAutomatically() }
     }
     #else
     /// Prompts for Touch ID by itself (at most once per lock, which the session keeps) when
@@ -934,6 +986,13 @@ struct NewDatabaseSheet: View {
         "If you forget this master password, your data is gone. There is no way to recover it."
 
     var body: some View {
+        sheetContent
+            .onChange(of: password) { problem = nil }
+            .onChange(of: confirmation) { problem = nil }
+    }
+
+    @ViewBuilder
+    private var sheetContent: some View {
         #if os(iOS)
         NavigationStack {
             Form {
@@ -1067,6 +1126,12 @@ private struct ChangePasswordSheet: View {
                         .focused($focusedField, equals: .current)
                         .submitLabel(.next)
                         .onSubmit { focusedField = .new }
+                } footer: {
+                    if problem == nil, let failure = session.passwordChangeProblem,
+                        failure.isCurrentPassword
+                    {
+                        failureText(failure.message)
+                    }
                 }
                 Section {
                     SecureField("New master password", text: $new)
@@ -1082,13 +1147,11 @@ private struct ChangePasswordSheet: View {
                 } footer: {
                     VStack(alignment: .leading, spacing: 8) {
                         if let problem {
-                            Text(message(for: problem))
-                                .foregroundStyle(.errorText)
-                                .task(id: problem) { announce(message(for: problem)) }
-                        } else if let message = session.passwordChangeProblem {
-                            Text(message)
-                                .foregroundStyle(.errorText)
-                                .task(id: message) { announce(message) }
+                            failureText(message(for: problem))
+                        } else if let failure = session.passwordChangeProblem,
+                            !failure.isCurrentPassword
+                        {
+                            failureText(failure.message)
                         }
                         if session.isChangingPassword {
                             HStack(spacing: 8) {
@@ -1101,7 +1164,12 @@ private struct ChangePasswordSheet: View {
                 }
             }
             .disabled(session.isChangingPassword)
-            .navigationTitle("Change Master Password")
+            .onChange(of: session.isChangingPassword) { _, isChanging in
+                // On the next turn: the fields are still disabled in this one and refuse focus.
+                if !isChanging { Task { focusFailedField() } }
+            }
+            // The menu's whole name does not fit between the buttons on a small iPhone.
+            .navigationTitle("Master Password")
             .navigationBarTitleDisplayMode(.inline)
             .task { focusedField = .current }
             .toolbar {
@@ -1115,6 +1183,17 @@ private struct ChangePasswordSheet: View {
                 }
             }
         }
+    }
+
+    private func failureText(_ message: String) -> some View {
+        Text(message)
+            .foregroundStyle(.errorText)
+            .task(id: message) { announce(message) }
+    }
+
+    /// Goes back to the current password when that is what was missing or wrong.
+    private func focusFailedField() {
+        if session.passwordChangeProblem?.isCurrentPassword == true { focusedField = .current }
     }
     #else
     private var sheetContent: some View {
@@ -1130,7 +1209,7 @@ private struct ChangePasswordSheet: View {
                     .foregroundStyle(.errorText)
                     .fixedSize(horizontal: false, vertical: true)
                     .task(id: problem) { announce(message(for: problem)) }
-            } else if let message = session.passwordChangeProblem {
+            } else if let message = session.passwordChangeProblem?.message {
                 Text(message)
                     .foregroundStyle(.errorText)
                     .fixedSize(horizontal: false, vertical: true)
@@ -1178,6 +1257,9 @@ private struct ChangePasswordSheet: View {
             return
         }
         session.changePassword(current: current, new: new)
+        #if os(iOS)
+        focusFailedField()  // A missing one is known at once.
+        #endif
     }
 
     private func message(for problem: NewMasterPassword.Problem) -> String {
