@@ -27,6 +27,8 @@
 	<key>NSFaceIDUsageDescription</key>
 	<string>SpielPasswords uses Face ID to unlock your databases.</string>
 #endif
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
 	<key>UTExportedTypeDeclarations</key>
